@@ -28,6 +28,7 @@ export function renderPrompt(report: AnalysisReport, opts: PromptOptions = {}): 
   line();
   line('Regras:');
   line('- Não aplique nenhuma mudança sem eu confirmar. Proponha, mostre o diff e espere.');
+  line('- Nunca mexa no remoto: nada de git push, commit, merge, rebase de branch compartilhada, nem comentar, aprovar ou mergear PR. Você só indica, encontra e informa; quem decide e envia sou eu.');
   line('- Comece pelo que bloqueia o merge; depois os avisos. Explique cada problema em uma frase.');
   line('- Para conflito: escreva o arquivo resolvido completo fora do repositório e verifique antes de me mostrar:');
   line(`  \`safemerge verify-resolution --target ${target} --file <caminho>=<arquivo-proposto>${test ? ` --test-cmd "${test}"` : ''}\``);

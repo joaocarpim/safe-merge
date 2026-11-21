@@ -45,6 +45,15 @@ describe('GitHub Action', () => {
     assert.match(yaml, /^\s+pull_request:/m);
     assert.doesNotMatch(yaml, /pull_request_target/);
     assert.match(yaml, /contents: read/);
+    // princípio: o safemerge só lê, encontra e informa; nunca escreve no repositório nem no PR
+    assert.doesNotMatch(yaml, /:\s*write\b/);
+  });
+
+  it('a action nunca escreve no remoto (sem push, commit, comentário, review, merge ou API de escrita)', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    for (const forbidden of [/git\s+push/, /git\s+commit/, /gh\s+pr\s+(comment|review|merge|close|edit|create)/, /gh\s+(issue|release)\s+(create|comment|edit)/, /gh\s+api\b/, /-X\s*(POST|PATCH|PUT|DELETE)/i, /:\s*write\b/]) {
+      assert.doesNotMatch(action, forbidden, String(forbidden));
+    }
   });
 
   it('a action chama opções que existem na CLI', () => {

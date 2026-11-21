@@ -18,12 +18,8 @@ inputs:
     description: block, warn ou never. Nível do veredito que faz o job falhar.
     required: false
     default: block
-  comment:
-    description: Comentar o relatório no PR (true/false). Precisa de permissions pull-requests write.
-    required: false
-    default: 'true'
   github-token:
-    description: Token para o gh comentar e listar PRs.
+    description: Token só de leitura, para o gh listar os PRs abertos (número, autor, título).
     required: false
     default: ${{ github.token }}
 
@@ -67,14 +63,6 @@ runs:
         # anotações inline no diff do PR (achados e blocos em conflito)
         node "$SM_CLI" render --report "$run_dir/report.json" --format github
         cat "$RUNNER_TEMP/safemerge.md" >> "$GITHUB_STEP_SUMMARY"
-
-    - name: Comentar no PR
-      if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
-      shell: bash
-      env:
-        GH_TOKEN: ${{ inputs.github-token }}
-        SM_PR: ${{ github.event.pull_request.number }}
-      run: gh pr comment "$SM_PR" --body-file "$RUNNER_TEMP/safemerge.md" --edit-last 2>/dev/null || gh pr comment "$SM_PR" --body-file "$RUNNER_TEMP/safemerge.md"
 
     - name: Aplicar o veredito
       shell: bash

@@ -6,7 +6,7 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write # para comentar o relatório no PR
+  pull-requests: read # só para listar os PRs abertos; o safemerge nunca escreve no repositório nem no PR
 
 jobs:
   safemerge:

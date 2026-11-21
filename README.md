@@ -227,7 +227,7 @@ Sem acesso ao Marketplace? Baixe o `safemerge-0.4.0.vsix` na página de [Release
 | --- | --- |
 | `safemerge: Analisar branch` | analisa a branch aberta |
 | `safemerge: Abrir relatório` | mostra o relatório completo |
-| `safemerge: Resolver com Claude (ou a IA que você usa)` | detecta os assistentes instalados (Claude Code, Copilot, Gemini, Codex, Continue, Cline) e manda o pedido para o escolhido; sempre copia também |
+| `safemerge: Resolver com Claude (ou a IA que você usa)` | com o Claude Code instalado, abre uma conversa nova nele com o relatório já escrito na caixa (você confere e aperta Enter); com outra IA, manda para a escolhida; sempre copia também |
 | `safemerge: Analisar todos os repositórios da pasta` | front e back ao mesmo tempo |
 | `safemerge: Ordem de merge de todas as branches` | ordem sugerida e contrato de API entre os repositórios |
 | `safemerge: Verificar uma proposta de resolução` | testa um arquivo resolvido numa cópia temporária |
@@ -311,8 +311,9 @@ limite de 20 s). Bloqueia só com **não mergear**; se o safemerge falhar, o pus
 
 ### 5. GitHub Actions
 
-Em cada PR: comenta o relatório, marca achados e conflitos **na linha do diff** e falha o job conforme
-`fail-on`.
+Em cada PR: marca achados e conflitos **na linha do diff** (anotações do Actions), mostra o relatório no
+**resumo do job** e falha o job conforme `fail-on`. Só leitura: precisa apenas de `contents: read` e
+`pull-requests: read`; nunca comenta, aprova, mergeia nem escreve no repositório.
 
 ```yaml
 # .github/workflows/safemerge.yml
@@ -322,7 +323,7 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
+  pull-requests: read
 
 jobs:
   safemerge:
@@ -336,14 +337,14 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
-      - uses: joaocarpim/safe-merge@v0.3.0
+      - uses: joaocarpim/safe-merge@v0.4.0
         with:
           test-command: npm test
           fail-on: block
 ```
 
-Entradas: `test-command`, `build-command`, `fail-on` (`block`, `warn`, `never`), `comment` e
-`github-token`. Saída: `level`. Exemplo comentado em
+Entradas: `test-command`, `build-command`, `fail-on` (`block`, `warn`, `never`) e
+`github-token` (só leitura). Saída: `level`. Exemplo comentado em
 [`docs/exemplos/safemerge-workflow.yml`](docs/exemplos/safemerge-workflow.yml).
 
 ### 6. Visão do time (matrix)
@@ -468,8 +469,10 @@ Os valores padrão e a descrição de cada chave estão em [`src/config.ts`](src
 
 ## Princípios
 
-- **Somente leitura.** Nada no seu repositório muda: merges, testes e propostas rodam em cópias
-  temporárias (`git worktree`).
+- **Somente leitura, sempre.** O safemerge só indica, encontra e informa. Nunca escreve no remoto: não
+  faz push, commit nem merge, não comenta, não aprova e não mergeia PR (a Action roda só com permissão de
+  leitura, e um teste falha se alguém mudar isso). No seu computador, merges, testes e propostas rodam em
+  cópias temporárias (`git worktree`).
 - **Determinístico e testado.** O núcleo é TypeScript sem IA, sem dependências em produção, com 214
   testes, um cenário de aceitação com gabarito e uma verificação de todos os comandos (`npm run smoke`).
 - **Evidência antes de bloquear.** Sem arquivo, linha e trecho, é aviso.
