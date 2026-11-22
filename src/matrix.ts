@@ -209,6 +209,8 @@ export interface ParallelOptions extends MatrixOptions {
   /** Opções repassadas a cada análise (ex.: --config). */
   forward?: string[];
   cli?: { command: string; args: string[] };
+  /** Chamado a cada branch concluída (para mostrar progresso). */
+  onProgress?: (done: number, total: number, branch: string, fromCache: boolean) => void;
 }
 
 /**
@@ -230,6 +232,9 @@ export async function matrixParallel(opts: ParallelOptions): Promise<MatrixResul
   const rows: MatrixRow[] = new Array(plan.branches.length);
   let cached = 0;
   let next = 0;
+  let done = 0;
+  opts.onProgress?.(0, plan.branches.length, '', false);
+  const tick = (branch: string, fromCache: boolean) => opts.onProgress?.(++done, plan.branches.length, branch, fromCache);
   const worker = async () => {
     while (next < plan.branches.length) {
       const i = next++;
@@ -240,6 +245,7 @@ export async function matrixParallel(opts: ParallelOptions): Promise<MatrixResul
         try {
           rows[i] = JSON.parse(readFileSync(file, 'utf8')) as MatrixRow;
           cached++;
+          tick(b.name, true);
           continue;
         } catch {
           /* cache corrompido: analisa de novo */
@@ -257,6 +263,7 @@ export async function matrixParallel(opts: ParallelOptions): Promise<MatrixResul
       } catch (err) {
         rows[i] = errorRow(b.name, (err as Error).message.replace(/^erro:\s*/, ''));
       }
+      tick(b.name, false);
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(opts.jobs, plan.branches.length)) }, worker));

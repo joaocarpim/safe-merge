@@ -94,6 +94,7 @@ safemerge matrix --no-cache          # analisa tudo de novo
 | `--no-security`, `--no-fetch` | como no analyze |
 | `--jobs <n>` | branches analisadas ao mesmo tempo (padrão: até 4) |
 | `--no-cache` | ignora o cache |
+| `--progress` | uma linha por branch concluída no stderr (`progresso 3/17 feat/x`); a extensão usa para mostrar o andamento |
 | `--format text\|markdown\|json`, `--out`, `--config` | saída e configuração |
 
 **Ordem de merge:** stacks respeitadas (a base antes); entre as livres, primeiro quem já pode mergear,
@@ -135,7 +136,8 @@ safemerge contracts --format json
 Avisa quando a branch do back **remove** uma rota que o front ainda chama, e quando o front chama uma
 rota que **só existe** na branch do back (o back precisa entrar antes). Heurística por texto: Express,
 Fastify, Koa, Nest, FastAPI, Flask e Django no back; fetch, axios e clientes parecidos no front. Avisa,
-nunca bloqueia.
+nunca bloqueia. O resultado fica em cache (pasta temporária do sistema) enquanto nenhuma branch dos
+repositórios mudar: no demo, 11,5 s na primeira vez e 0,2 s nas seguintes.
 
 ## Relatório salvo, IA e hook
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze, UsageError, type AnalysisReport, type Level } from './analyze.js';
@@ -360,6 +360,7 @@ async function runMatrix(argv: string[]): Promise<number> {
       config: { type: 'string' },
       jobs: { type: 'string' },
       'no-cache': { type: 'boolean' },
+      progress: { type: 'boolean' },
     },
   });
   const limit = Number.parseInt(values.limit as string, 10);
@@ -384,6 +385,8 @@ async function runMatrix(argv: string[]): Promise<number> {
       security: !values['no-security'],
       jobs,
       cacheDir: values['no-cache'] ? null : matrixCacheDir(root),
+      // --progress: uma linha por branch concluída no stderr (a extensão mostra o andamento)
+      onProgress: values.progress ? (d, t, b, c) => process.stderr.write(`progresso ${d}/${t}${b ? ` ${b}${c ? ' (cache)' : ''}` : ''}\n`) : undefined,
       forward: values.config ? ['--config', values.config] : [],
     });
     if (result.cached) process.stderr.write(`safemerge: ${result.cached} de ${result.rows.length} branch(es) sem mudança desde a última vez (cache)
@@ -465,7 +468,20 @@ async function runContracts(argv: string[]): Promise<number> {
   const { workspaceContracts, renderContractsText, findRepos } = await import('./workspace.js');
   const repos = findRepos(root, Number(values.depth));
   if (repos.length < 2) throw new UsageError(`precisa de pelo menos 2 repositórios em ${root} (achei ${repos.length})`);
-  const issues = workspaceContracts(root, { allBranches: Boolean(values['all-branches']), depth: Number(values.depth) });
+  // cache: mesmo estado de todas as branches de todos os repositórios = mesmo resultado (pasta temporária do sistema)
+  const { createHash } = await import('node:crypto');
+  const { tmpdir } = await import('node:os');
+  const { git } = await import('./git.js');
+  const state = repos.map((r) => `${r.path}\n${git(r.path, ['for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads', 'refs/remotes']).stdout}`).join('\n');
+  const key = createHash('sha1').update(`${VERSION}\n${values['all-branches'] ? 'all' : 'current'}\n${state}`).digest('hex');
+  const cacheFile = join(tmpdir(), 'safemerge-cache', `contracts-${key}.json`);
+  let issues;
+  if (existsSync(cacheFile)) issues = JSON.parse(readFileSync(cacheFile, 'utf8'));
+  else {
+    issues = workspaceContracts(root, { allBranches: Boolean(values['all-branches']), depth: Number(values.depth) });
+    mkdirSync(join(tmpdir(), 'safemerge-cache'), { recursive: true });
+    writeFileSync(cacheFile, JSON.stringify(issues));
+  }
   if (values.format === 'json') process.stdout.write(`${JSON.stringify({ schema: 1, root, repos: repos.map((r) => r.relative), issues }, null, 2)}
 `);
   else process.stdout.write(`${renderContractsText(issues) || `nenhuma rota de API mudada por uma branch e usada por outro repositório (${repos.map((r) => r.relative).join(', ')}; heurística por texto)`}
