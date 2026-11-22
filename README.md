@@ -209,7 +209,7 @@ a IA que você usa) e um som para cada reação.
    Também está no [Marketplace](https://marketplace.visualstudio.com/items?itemName=JooVitorAparecidoCarpimdeSouza.safemerge).
 2. Abra a pasta de um repositório git, clique no **escudo** na barra lateral e em **Analisar branch**.
 
-Sem acesso ao Marketplace? Baixe o `safemerge-0.4.0.vsix` na página de [Releases](https://github.com/joaocarpim/safe-merge/releases) e use **Extensões** → `⋯` → **Instalar do VSIX…**.
+Sem acesso ao Marketplace? Baixe o `safemerge-0.5.0.vsix` na página de [Releases](https://github.com/joaocarpim/safe-merge/releases) e use **Extensões** → `⋯` → **Instalar do VSIX…**.
 
 | **Visão geral:** veredito, fases, destinos, arquivos, PRs e branches | **Plano para mergear:** checklist com o botão de cada passo |
 | --- | --- |
@@ -342,7 +342,7 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
-      - uses: joaocarpim/safe-merge@v0.4.0
+      - uses: joaocarpim/safe-merge@v0.5.0
         with:
           test-command: npm test
           fail-on: block
