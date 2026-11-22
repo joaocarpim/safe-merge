@@ -13,8 +13,8 @@ import {
 } from './branches.js';
 import type { Config } from './config.js';
 import { noopEmit, type Emit, type Phase, type PhaseStatus } from './events.js';
-import { git, mergeCommit, refExists, repoProblem, repoRoot, revParse, shortSha } from './git.js';
-import { listOpenPrs, type PrListing } from './github.js';
+import { git, mergeCommit, refExists, repoProblem, repoRoot, revParse, shortSha, isAncestor } from './git.js';
+import { listOpenPrs, type PrListing, listMergedPrs, type MergedPr } from './github.js';
 import { simulateMerge, type MergeResult } from './merge.js';
 import { findOverlaps, type OverlapEntry } from './overlap.js';
 import { compileRegexes } from './config.js';
@@ -54,6 +54,8 @@ export interface AnalyzeOptions {
   checks?: Check[];
   emit?: Emit;
   listPrs?: (cwd: string) => PrListing;
+  /** PRs já mergeados (injetável nos testes). Padrão: gh pr list --state merged, só leitura. */
+  listMergedPrs?: (cwd: string) => MergedPr[];
   now?: () => number;
   /** Descrição do PR passada à mão (--body). Tem prioridade sobre a que o gh traz. */
   body?: string | null;
@@ -264,7 +266,8 @@ export function buildVerdict(report: VerdictInput, cfg: Config): Verdict {
   }
   for (const o of report.overlaps.filter((x) => (x.sameFunctions?.length ?? 0) > 0)) {
     const what = o.sameFunctions.map((s) => `${s.functions.join(', ')} (${s.path})`).join('; ');
-    add('warn', `${o.pr ? `#${o.pr.number}` : o.branch} também altera ${what}: o git junta sem conflito, mas quem mergear depois deve conferir a lógica`);
+    const alias = o.aliases?.length ? ` (= ${o.aliases.join(', ')}, mesmo commit)` : '';
+    add('warn', `${o.pr ? `#${o.pr.number}` : o.branch}${alias} também altera ${what}: o git junta sem conflito, mas quem mergear depois deve conferir a lógica`);
   }
   const stack = report.overlaps.filter((x) => x.relation === 'ours-contains-theirs');
   if (stack.length > 0) {
@@ -300,8 +303,13 @@ export function buildVerdict(report: VerdictInput, cfg: Config): Verdict {
     const where = f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '';
     add(f.level, `[${f.id}] ${f.title}${where}`);
   }
-  const infos = (report.findings ?? []).filter((f) => f.level === 'info').length;
+  const infos = (report.findings ?? []).filter((f) => f.level === 'info' && f.category !== 'posture').length;
   if (infos > 0) add('info', `${plural(infos, 'observação', 'observações')} de segurança e deploy sem gravidade para aviso; veja a seção de achados`);
+  const posture = (report.findings ?? []).filter((f) => f.category === 'posture');
+  if (posture.length > 0) {
+    const top = posture.filter((f) => f.urgency === 'crítica' || f.urgency === 'alta').length;
+    add('info', `${plural(posture.length, 'recomendação', 'recomendações')} de segurança do projeto${top ? ` (${top} de urgência alta ou crítica)` : ''}, fora do veredito do merge: veja "Segurança do projeto"`);
+  }
 
   const partial = (report.coverage ?? []).filter((c) => c.status === 'partial');
   if (partial.length > 0) add('info', `${plural(partial.length, 'verificação com cobertura parcial', 'verificações com cobertura parcial')} (regras internas no lugar da ferramenta): ${partial.map((c) => c.label).join(', ')}`);
@@ -393,6 +401,7 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
 
   let overlaps: OverlapEntry[] = [];
   let ignoredBranches: string[] = [];
+  let mergedBranches: string[] = [];
   let prs: PrListing = { prs: [] };
   if (opts.usePrs !== false && remote) {
     prs = (opts.listPrs ?? listOpenPrs)(cwd);
@@ -406,9 +415,33 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
       const withPr = new Set(prs.prs.map((p) => p.headRefName));
       const ignoreBranch = compileRegexes(cfg.overlap.ignoreBranches ?? []);
       const all = [...branchMap.all.values()].filter((b) => !exclude.has(b.name));
-      const candidates = all.filter((b) => withPr.has(b.name) || !ignoreBranch.some((re) => re.test(b.name)));
-      ignoredBranches = all.filter((b) => !candidates.includes(b)).map((b) => b.name);
+      const named = all.filter((b) => withPr.has(b.name) || !ignoreBranch.some((re) => re.test(b.name)));
+      ignoredBranches = all.filter((b) => !named.includes(b)).map((b) => b.name);
+      // PR já mergeado: a branch ainda existe, mas o que ela tinha já entrou (o gh diz qual era o último commit)
+      const merged = opts.usePrs !== false && remote ? (opts.listMergedPrs ?? listMergedPrs)(cwd) : [];
+      const shaOf = (ref: string) => git(cwd, ['rev-parse', '--verify', '--quiet', ref]).stdout.trim();
+      const alreadyMerged = named.filter((b) => {
+        const pr = merged.find((m) => m.headRefName === b.name && !withPr.has(b.name));
+        if (!pr) return false;
+        const sha = shaOf(b.ref);
+        return sha === pr.headRefOid || (sha !== '' && isAncestor(cwd, b.ref, pr.headRefOid));
+      });
+      mergedBranches = alreadyMerged.map((b) => `${b.name} (PR #${merged.find((m) => m.headRefName === b.name)!.number})`);
+      // mesmo commit em duas branches (pr19 e feature/x do #19): fica a que tem PR, depois a remota
+      const bySha = new Map<string, BranchRef[]>();
+      for (const b of named.filter((x) => !alreadyMerged.includes(x))) {
+        const sha = shaOf(b.ref);
+        bySha.set(sha, [...(bySha.get(sha) ?? []), b]);
+      }
+      const aliasOf = new Map<string, string[]>();
+      const candidates: BranchRef[] = [];
+      for (const group of bySha.values()) {
+        const keep = group.find((b) => withPr.has(b.name)) ?? group.find((b) => b.ref.startsWith('refs/remotes/')) ?? group[0]!;
+        candidates.push(keep);
+        if (group.length > 1) aliasOf.set(keep.name, group.filter((b) => b !== keep).map((b) => b.name));
+      }
       const found = findOverlaps({ cwd, headRef: head.ref, primary, candidates, prs: prs.prs, cfg, exclude, nowMs: opts.now?.() });
+      for (const o of found) if (aliasOf.has(o.branch)) o.aliases = aliasOf.get(o.branch);
       for (const o of found) {
         emit({ type: 'overlap.result', branch: o.branch, wouldConflict: o.wouldConflict, shared: o.sharedFiles.length });
       }
@@ -436,9 +469,10 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
           check: 'overlap',
           label: 'Outras branches e PRs',
           status: 'ran',
-          reason: ignoredBranches.length
-            ? `${ignoredBranches.length} branch(es) ignorada(s) pelo nome (overlap.ignoreBranches): ${ignoredBranches.slice(0, 5).join(', ')}${ignoredBranches.length > 5 ? '…' : ''}`
-            : undefined,
+          reason: [
+            ignoredBranches.length ? `${ignoredBranches.length} branch(es) ignorada(s) pelo nome (overlap.ignoreBranches): ${ignoredBranches.slice(0, 5).join(', ')}${ignoredBranches.length > 5 ? '…' : ''}` : '',
+            mergedBranches.length ? `${mergedBranches.length} branch(es) com PR já mergeado ignorada(s): ${mergedBranches.slice(0, 5).join(', ')}${mergedBranches.length > 5 ? '…' : ''}` : '',
+          ].filter(Boolean).join('; ') || undefined,
         },
     overlaps.filter((o) => o.wouldConflict).length,
   );

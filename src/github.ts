@@ -52,6 +52,25 @@ export interface PrListing {
   warning?: string;
 }
 
+export interface MergedPr {
+  number: number;
+  headRefName: string;
+  /** Último commit da branch quando o PR foi mergeado. */
+  headRefOid: string;
+}
+
+/** PRs já mergeados (só leitura, pelo gh): branch que ainda existe mas já entrou não deve gerar alerta. */
+export function listMergedPrs(cwd: string): MergedPr[] {
+  const proc = spawnSync('gh', ['pr', 'list', '--state', 'merged', '--limit', '200', '--json', 'number,headRefName,headRefOid'], { cwd, encoding: 'utf8', timeout: 60_000 });
+  if (proc.error || proc.status !== 0) return [];
+  try {
+    const raw = JSON.parse(proc.stdout ?? '[]') as Array<{ number?: number; headRefName?: string; headRefOid?: string }>;
+    return raw.filter((r) => typeof r.number === 'number' && r.headRefName && r.headRefOid).map((r) => ({ number: r.number!, headRefName: r.headRefName!, headRefOid: r.headRefOid! }));
+  } catch {
+    return [];
+  }
+}
+
 /** Lista PRs abertas com o `gh`. Só leitura; se o `gh` faltar ou não estiver logado, segue sem PRs. */
 export function listOpenPrs(cwd: string): PrListing {
   const proc = spawnSync(

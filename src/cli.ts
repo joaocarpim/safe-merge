@@ -26,6 +26,7 @@ Uso:
   safemerge workspace [pasta]        vários repositórios de uma vez (front e back…); --all-branches = todas
                                      (rodar safemerge numa pasta com repositórios dentro faz o mesmo)
   safemerge contracts [pasta]        rotas de API que uma branch do back muda e o front usa (heurística)
+  safemerge sync [--no-fetch]        remoto × local: o que não subiu, o que o remoto tem de novo, se enviar atrapalha
 
 Opções de analyze:
   --head <branch>      Branch a analisar (padrão: a branch atual)
@@ -489,6 +490,21 @@ async function runContracts(argv: string[]): Promise<number> {
   return 0;
 }
 
+/** Remoto × local: o que não subiu, o que o remoto tem de novo e se enviar atrapalha. */
+async function runSync(argv: string[]): Promise<number> {
+  const { values } = parseArgs({ args: argv, options: { 'no-fetch': { type: 'boolean' }, format: { type: 'string', default: 'text' }, config: { type: 'string' }, out: { type: 'string' } } });
+  const cwd = process.cwd();
+  { const problem = repoProblem(cwd); if (problem) throw new UsageError(problem); }
+  const root = repoRoot(cwd);
+  const { syncStatus, renderSyncText } = await import('./sync.js');
+  const r = syncStatus({ cwd: root, cfg: loadConfig(root, values.config), fetch: !values['no-fetch'] });
+  const output = values.format === 'json' ? `${JSON.stringify(r, null, 2)}
+` : renderSyncText(r);
+  if (values.out) writeFileSync(values.out, output);
+  else process.stdout.write(output);
+  return 0;
+}
+
 type Command = (argv: string[]) => Promise<number>;
 
 const COMMANDS: Record<string, () => Promise<Command>> = {
@@ -501,6 +517,7 @@ const COMMANDS: Record<string, () => Promise<Command>> = {
   matrix: async () => runMatrix,
   workspace: async () => runWorkspace,
   contracts: async () => runContracts,
+  sync: async () => runSync,
 };
 
 /** Opção que o Electron/VS Code exige para rodar um script como Node. Não é nossa: é ignorada. */

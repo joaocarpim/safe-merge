@@ -1,4 +1,5 @@
 import type { AnalysisReport } from '../analyze.js';
+import { urgencyOf } from '../findings.js';
 import { renderPlanMarkdown } from '../plan.js';
 import {
   ageLabel,
@@ -135,7 +136,7 @@ export function renderMarkdown(report: AnalysisReport): string {
     }
     line();
     for (const f of report.findings.filter((x) => x.level !== 'info')) {
-      line(`<details><summary><code>${f.id}</code> ${escHtml(f.title)}</summary>`);
+      line(`<details><summary><code>${f.id}</code> ${escHtml(f.title)} (urgência ${f.urgency ?? urgencyOf(f.severity)})</summary>`);
       line();
       line(f.message);
       if (f.evidence) {
@@ -143,6 +144,10 @@ export function renderMarkdown(report: AnalysisReport): string {
         line('```');
         line(f.evidence);
         line('```');
+      }
+      if (f.fix) {
+        line();
+        line(`**Como corrigir sem perder a função:** ${f.fix}`);
       }
       line();
       line(`Fonte: ${f.source}`);
@@ -164,6 +169,14 @@ export function renderMarkdown(report: AnalysisReport): string {
     line();
   }
 
+  const posture = report.findings.filter((f) => f.category === 'posture');
+  if (posture.length) {
+    const order = { crítica: 0, alta: 1, média: 2, baixa: 3 } as const;
+    line('### Segurança do projeto (recomendações, fora do veredito)');
+    line();
+    for (const f of [...posture].sort((a, b) => order[a.urgency ?? 'baixa'] - order[b.urgency ?? 'baixa'])) line(`- **[${f.urgency ?? 'baixa'}] ${f.title}**${f.file ? ` (\`${f.file}\`)` : ''}: ${f.message}${f.fix ? ` _Como fazer sem quebrar:_ ${f.fix}` : ''}`);
+    line();
+  }
   if (report.plan?.length) {
     out.push(renderPlanMarkdown(report.plan, report.head.name, report.primary).trimEnd());
     line();

@@ -94,6 +94,7 @@ export function renderPrompt(report: AnalysisReport, opts: PromptOptions = {}): 
         line(f.evidence);
         line('```');
       }
+      if (f.fix) line(`Correção sugerida (mantendo a função do trecho): ${f.fix}`);
     }
     line();
   }

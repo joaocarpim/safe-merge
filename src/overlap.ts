@@ -31,6 +31,8 @@ export interface OverlapEntry {
   ageDays: number;
   /** Só na branch empilhada: commits dela que o destino não tem (maior = base mais próxima da sua). */
   stackDepth?: number;
+  /** Outras branches que apontam para o mesmo commit (ex.: pr19 e feature/x do PR #19): contadas uma vez só. */
+  aliases?: string[];
 }
 
 export interface OverlapInput {

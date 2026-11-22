@@ -103,6 +103,10 @@ Os segredos nunca aparecem no relatório: só o começo e o tamanho.
 | Consulta sem filtro de tenant (Prisma, SQL, ORM) nos modelos de `domain.tenantModels` | aviso |
 | Código alterado sem teste com o nome dele | observação: os testes no merge provavelmente não cobrem essas linhas |
 
+Migrações que **partem da mesma** (números diferentes, mesmo pai): no Django (`dependencies`) o grafo fica
+com duas pontas e o Django não migra; no Alembic (`down_revision`), duas heads. O aviso diz o comando de
+quem mergear por segundo (`makemigrations <app> --merge` / `alembic merge heads`).
+
 Formatos de migração reconhecidos: `001_x.sql`, `20261120103000_x.ts`, `V12__x.sql` (Flyway) e pastas do
 Prisma (`prisma/migrations/20261120_x/migration.sql`). Pastas em `migrations.paths`.
 
@@ -169,6 +173,29 @@ precisa de trabalho. Em cada par que conflita, diz quem resolve o conflito (quem
 Em migrações com o mesmo número, diz quem renumera (quem entra depois). As branches rodam em paralelo
 (`--jobs`) e o resultado de cada uma fica em cache (pasta temporária do sistema) enquanto a branch, o
 destino, as outras branches, a configuração e a versão não mudarem. Sem estimativa de tempo nem nota de prioridade.
+
+## 6e. Vulnerabilidades no código novo (regras internas)
+
+Rodam sempre, nas linhas que a branch acrescenta (fora de testes), e complementam o semgrep (não o
+substituem). Cada achado traz o risco, a **urgência** (crítica, alta, média, baixa) e **como corrigir sem
+perder a função** do trecho: comando com `shell=True`, `os.system`/`child_process.exec` com texto montado,
+`eval`/`exec`, `pickle`/`yaml.load` sem SafeLoader, MD5/SHA1 em senha, senha ou chave fixa, JWT sem verificar
+a assinatura, `DEBUG = True`, `SECRET_KEY` fixa, `ALLOWED_HOSTS = ['*']`, CORS aberto, `Math.random` em token,
+HTML sem sanitizar, requisição para URL do usuário (SSRF) e arquivo com caminho do usuário.
+
+## 6f. Segurança do projeto (recomendações, fora do veredito)
+
+Olha o projeto inteiro (não só a branch) e prevê riscos pelo que ele usa: Django (DEBUG, SECRET_KEY,
+ALLOWED_HOSTS, configurações de HTTPS), DRF (permissão padrão, limite de tentativas), Express (helmet, rate
+limit), lockfile, `.env` fora do `.gitignore`, atualização automática de dependências, workflows sem
+`permissions:`, container rodando como root, imagem sem versão e **webhook (de pagamento) sem conferir a
+assinatura**. Cada recomendação tem urgência, evidência e como aplicar sem quebrar o que já funciona. Não
+muda o veredito do merge: é do projeto, não da branch.
+
+## 6g. Remoto × local (`safemerge sync`)
+
+O que ainda não subiu, o que o remoto tem de novo, branch divergente (e se o push conflitaria), só local,
+só no remoto e PR já mergeado com commits novos. Comandos só para copiar; nada é enviado.
 
 ## 7. IA com verificação (plugin do Claude Code)
 

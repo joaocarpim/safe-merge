@@ -24,6 +24,10 @@ export interface Finding {
   evidence: string | null;
   /** Quem achou: `safemerge` ou o nome da ferramenta externa. */
   source: string;
+  /** Como corrigir sem perder a função do trecho (quando a regra sabe). */
+  fix?: string;
+  /** Urgência explícita (recomendações do projeto, que ficam fora do veredito com severidade info). */
+  urgency?: 'crítica' | 'alta' | 'média' | 'baixa';
   /** Calculado pelo núcleo a partir da configuração; os renderizadores só leem. */
   level: FindingLevel;
 }
@@ -52,6 +56,11 @@ export interface BlockPolicy {
 
 const SEVERITY_RANK: Record<Severity, number> = { info: 0, low: 1, medium: 2, high: 3, critical: 4 };
 const CONFIDENCE_RANK: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
+
+/** Urgência para quem lê: crítica e alta = corrigir antes do merge; média = logo; baixa = quando der. */
+export function urgencyOf(s: Severity): 'crítica' | 'alta' | 'média' | 'baixa' {
+  return s === 'critical' ? 'crítica' : s === 'high' ? 'alta' : s === 'medium' ? 'média' : 'baixa';
+}
 
 export function severityRank(s: Severity): number {
   return SEVERITY_RANK[s];

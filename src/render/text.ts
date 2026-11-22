@@ -1,4 +1,5 @@
 import type { AnalysisReport } from '../analyze.js';
+import { urgencyOf } from '../findings.js';
 import {
   ageLabel,
   confidenceLabel,
@@ -148,15 +149,30 @@ export function renderText(report: AnalysisReport, opts: TextOptions): string {
     line();
   }
 
-  if (report.findings.length > 0) {
+  const branchFindings = report.findings.filter((f) => f.category !== 'posture');
+  if (branchFindings.length > 0) {
     line(c.bold('SEGURANÇA E DEPLOY'));
-    for (const f of report.findings) {
+    for (const f of branchFindings) {
       const mark = f.level === 'block' ? c.red('✗') : f.level === 'warn' ? c.yellow('!') : c.dim('·');
       const where = findingWhere(f);
       line(`  ${mark} ${c.bold(f.id)} ${f.title}${where ? ` ${c.cyan(where)}` : ''}`);
-      line(c.dim(`      gravidade ${severityLabel(f.severity)} · confiança ${confidenceLabel(f.confidence)} · ${f.source}`));
+      line(c.dim(`      urgência ${f.urgency ?? urgencyOf(f.severity)} · gravidade ${severityLabel(f.severity)} · confiança ${confidenceLabel(f.confidence)} · ${f.source}`));
       line(`      ${f.message}`);
       if (f.evidence) line(c.dim(`      evidência: ${f.evidence}`));
+      if (f.fix) line(c.green(`      como corrigir sem perder a função: ${f.fix}`));
+    }
+    line();
+  }
+  const posture = report.findings.filter((f) => f.category === 'posture');
+  if (posture.length > 0) {
+    const order = { crítica: 0, alta: 1, média: 2, baixa: 3 } as const;
+    line(c.bold('SEGURANÇA DO PROJETO (recomendações, fora do veredito do merge)'));
+    for (const f of [...posture].sort((a, b) => order[a.urgency ?? 'baixa'] - order[b.urgency ?? 'baixa'])) {
+      const u = f.urgency ?? 'baixa';
+      const mark = u === 'crítica' || u === 'alta' ? c.red('▲') : u === 'média' ? c.yellow('■') : c.dim('·');
+      line(`  ${mark} [${u}] ${f.title}${f.file ? ` ${c.cyan(`${f.file}${f.line && f.line > 1 ? `:${f.line}` : ''}`)}` : ''}`);
+      line(`      ${f.message}`);
+      if (f.fix) line(c.green(`      como fazer sem quebrar: ${f.fix}`));
     }
     line();
   }

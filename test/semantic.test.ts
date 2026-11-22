@@ -122,7 +122,9 @@ describe('semanticCheck', () => {
       calls.push(args);
       return { missing: false, code: 0, stdout: args[0] === 'info' ? 'linux' : '', stderr: '', timedOut: false };
     };
-    const r = semanticCheck(repo.dir, 'HEAD', dev, DEFAULT_CONFIG, CMD, { tools: docker });
+    // imagem que não é a de Node padrão: vale para qualquer projeto
+    const cfg = mergeConfig(DEFAULT_CONFIG, { isolation: { image: 'meu-projeto/testes:1' } });
+    const r = semanticCheck(repo.dir, 'HEAD', dev, cfg, CMD, { tools: docker });
     assert.equal(r.status, 'passed');
     assert.equal(r.isolation?.mode, 'docker');
     const run = calls.find((a) => a[0] === 'run')!;
@@ -139,12 +141,12 @@ describe('semanticCheck', () => {
     repo.commit('feat', { 'src/a.js': 'module.exports = 1;\n' });
     const quebrado: ToolRunner = (cmd, args) => ({
       missing: false,
-      code: args[0] === 'info' ? 0 : 125,
+      code: args[0] === 'run' ? 125 : 0,
       stdout: args[0] === 'info' ? 'linux' : '',
-      stderr: args[0] === 'info' ? '' : 'docker: no matching manifest for windows/amd64 in the manifest list entries',
+      stderr: args[0] === 'run' ? 'docker: no matching manifest for windows/amd64 in the manifest list entries' : '',
       timedOut: false,
     });
-    const r = semanticCheck(repo.dir, 'HEAD', dev, DEFAULT_CONFIG, CMD, { tools: quebrado });
+    const r = semanticCheck(repo.dir, 'HEAD', dev, mergeConfig(DEFAULT_CONFIG, { isolation: { image: 'meu-projeto/testes:1' } }), CMD, { tools: quebrado });
     assert.equal(r.status, 'error');
     assert.match(r.reason ?? '', /Docker não conseguiu rodar a imagem/);
     assert.equal(r.cause, undefined);

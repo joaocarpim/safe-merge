@@ -27,6 +27,7 @@ OSV-Scanner, TruffleHog, Docker, strace, Mergiraf): sem elas, o relatório marca
 | `safemerge matrix` | todas as branches abertas × categoria, com a **ordem de merge** sugerida |
 | `safemerge workspace [pasta]` | o mesmo que rodar na pasta raiz; `--all-branches` = todas as branches de cada repositório |
 | `safemerge contracts [pasta]` | rotas de API que uma branch do back cria/remove e o front usa |
+| `safemerge sync` | **remoto × local**: o que não subiu, o que o remoto tem de novo, branches divergentes (e se o push conflitaria), só locais, só no remoto, PR já mergeado com commits novos |
 | `safemerge render --report r.json` | formata um relatório salvo, sem refazer a análise |
 | `safemerge verify-text --report r.json texto.md` | confere ids, commits, PRs, `arquivo:linha` e números escritos por uma IA |
 | `safemerge verify-resolution --target dev --file a.js=proposta.js` | testa uma proposta de resolução numa cópia temporária |
@@ -139,6 +140,22 @@ Fastify, Koa, Nest, FastAPI, Flask e Django no back; fetch, axios e clientes par
 nunca bloqueia. O resultado fica em cache (pasta temporária do sistema) enquanto nenhuma branch dos
 repositórios mudar: no demo, 11,5 s na primeira vez e 0,2 s nas seguintes.
 
+## `safemerge sync` (remoto × local)
+
+```bash
+safemerge sync              # roda git fetch (só leitura) e compara cada branch local com a do remoto
+safemerge sync --no-fetch   # sem rede: com o que já está local
+safemerge sync --format json
+```
+
+Para cada branch: **igual ao remoto**, **commits para enviar** (o push é direto), **novidades no remoto**
+(atualize antes), **divergiu** (seus commits e os do remoto; diz se juntam limpo ou em que arquivo
+conflitam: aí o push seria recusado), **só local** (nunca enviada) e **só no remoto**. Mostra os commits ↑
+(a enviar) e ↓ (a receber), o estado do PR (aberto, mergeado, fechado, pelo `gh`), avisa quando o PR já
+foi mergeado mas há commits locais novos (o push não leva a lugar nenhum) e se o que você tem conflita com o
+destino. Os comandos (`git push`, `git pull --rebase`…) são **sugestões para copiar**: o safemerge nunca
+envia nem altera nada.
+
 ## Relatório salvo, IA e hook
 
 ```bash
@@ -176,6 +193,7 @@ Comandos (Ctrl+Shift+P → "safemerge"):
 | Escolher repositório | troca o repositório analisado |
 | Abrir relatório | painel com abas: Visão geral, Plano, Motivos, Conflitos, Branches, Semântico, Segurança, Testes, Cobertura |
 | Ordem de merge de todas as branches | ordem sugerida (um bloco por repositório) e contrato de API entre eles |
+| Remoto × local | o que não subiu, o que chegou no remoto, divergências e se enviar atrapalha (o mesmo que `safemerge sync`) |
 | Resolver com Claude (ou a IA que você usa) | manda o pedido para a IA escolhida ou detectada |
 | Escolher a IA do "Resolver com IA" | Claude Code, Copilot, Gemini, Codex, Continue, Cline… |
 | Verificar uma proposta de resolução | junta as propostas de todos os arquivos em conflito e testa o conjunto numa cópia temporária (sem marcadores, sintaxe, build, testes); sem comando de testes, avisa antes e oferece o detectado; "Aplicar" só se verificada: dentro do merge com o destino, resolve os conflitos (sem git add nem commit); fora do merge, mostra o comando do merge para você rodar |

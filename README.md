@@ -68,6 +68,8 @@ O safemerge responde, **antes** do merge e **sem alterar nada** no seu repositó
 | 🤖 **IA que propõe e é conferida** | gera o pedido para o seu assistente de IA e verifica a resposta e a resolução proposta antes de você aplicar |
 | 🗺️ **Plano para mergear** | o que fazer, em ordem, para a branch poder entrar: atualizar, resolver o conflito, corrigir o teste, cada passo com arquivo, linha, evidência e comando |
 | 🔢 **Ordem de merge do time** | todas as branches abertas em sequência: stacks respeitadas, quem pode entrar já e quem resolve cada conflito (em paralelo, com cache) |
+| ☁️ **Remoto × local** | o que ainda não subiu, o que chegou no remoto, branch divergente (e se o push conflitaria), PR já mergeado com commits novos (`safemerge sync`) |
+| 🛡️ **Segurança com urgência** | regras internas para injeção, desserialização, `eval`, hash fraco, segredo fixo, JWT, CORS, XSS, cada uma com **como corrigir sem perder a função**; e recomendações para o projeto inteiro, por urgência |
 | 🧱 **Front e back juntos** | numa pasta com vários repositórios, analisa todos ao mesmo tempo e avisa quando o back muda uma rota que o front usa |
 | 📝 **Processo do PR** | migração sem passo de deploy na descrição, commits `fixup!`/WIP, PR grande, seções obrigatórias do time |
 | 🧩 **Onde você estiver** | terminal, extensão do VS Code, hook pre-push, GitHub Actions (com anotações no diff do PR), SARIF, Markdown, HTML |
@@ -179,6 +181,7 @@ Códigos de saída: `0` pode mergear · `1` o veredito atingiu `--fail-on` (padr
 | `safemerge matrix` | todas as branches abertas × categoria, com a ordem de merge sugerida (`--jobs`, cache) |
 | `safemerge workspace [pasta]` | vários repositórios de uma vez (o mesmo que rodar `safemerge` na pasta raiz); `--all-branches` |
 | `safemerge contracts [pasta]` | rotas de API que uma branch do back cria/remove e o front usa |
+| `safemerge sync` | remoto × local: o que não subiu, o que chegou, divergências e se enviar atrapalha |
 | `safemerge replay --limit 200` | refaz os merges antigos e conta conflitos (git × Mergiraf) |
 | `safemerge render --report r.json --format html` | formata um relatório salvo sem refazer a análise |
 | `safemerge verify-text --report r.json texto.md` | confere ids, commits, PRs, `arquivo:linha` e números escritos por uma IA |
@@ -219,6 +222,8 @@ Sem acesso ao Marketplace? Baixe o `safemerge-0.4.0.vsix` na página de [Release
 | ![Ao vivo](docs/imagens/vscode-ao-vivo.png) | ![Resolução](docs/imagens/vscode-resolucao.png) |
 | **Ordem de merge** de todas as branches abertas | **Motivos:** todos os motivos do veredito e os números |
 | ![Ordem de merge](docs/imagens/vscode-ordem-de-merge.png) | ![Motivos](docs/imagens/vscode-motivos.png) |
+| **Remoto × local:** o que não subiu e o que chegou, com o comando para copiar | **Segurança do projeto:** recomendações por urgência, com como fazer sem quebrar |
+| ![Remoto × local](docs/imagens/vscode-remoto-x-local.png) | ![Segurança do projeto](docs/imagens/vscode-seguranca-do-projeto.png) |
 
 <details>
 <summary>Comandos e configurações da extensão</summary>

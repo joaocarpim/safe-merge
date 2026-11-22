@@ -49,6 +49,7 @@ export interface PlanInput {
     conflictFiles: string[];
     sameFunctions: Array<{ path: string; functions: string[] }>;
     stackDepth?: number;
+    aliases?: string[];
   }>;
   semantic: Array<{ target: string; status: string; cause?: string; command?: string | null; outputTail?: string }>;
   findings: Finding[];
@@ -155,7 +156,7 @@ export function buildPlan(r: PlanInput, opts: { warnBehindCommits?: number; maxF
       kind: 'finding',
       level: f.level,
       title: f.title,
-      detail: f.message,
+      detail: f.fix ? `${f.message} Como corrigir sem perder a função: ${f.fix}` : f.message,
       file: f.file,
       line: f.line,
       evidence: f.evidence,
@@ -178,14 +179,20 @@ export function buildPlan(r: PlanInput, opts: { warnBehindCommits?: number; maxF
       ref: { branch: o.branch },
     });
   }
-  const sameFn = [...(primary?.sameFunction ?? []).map((s) => ({ who: r.primary, ...s })), ...r.overlaps.flatMap((o) => o.sameFunctions.map((s) => ({ who: name(o), ...s })))];
-  for (const s of sameFn) {
+  // uma conferência por branch, com todas as funções em comum (não um passo por função ou arquivo)
+  const sameFnGroups = [
+    ...((primary?.sameFunction ?? []).length ? [{ who: r.primary, aliases: [] as string[], items: primary!.sameFunction! }] : []),
+    ...r.overlaps.filter((o) => o.sameFunctions.length > 0).map((o) => ({ who: name(o), aliases: o.aliases ?? [], items: o.sameFunctions })),
+  ];
+  for (const g of sameFnGroups) {
+    const fns = [...new Set(g.items.flatMap((s) => s.functions))];
+    const files = [...new Set(g.items.map((s) => s.path))];
     add({
       kind: 'review',
       level: r.semantic.some((x) => x.status === 'passed') ? 'info' : 'warn',
-      title: `Conferir a lógica de ${s.functions.join(', ')} com ${s.who}`,
-      detail: `O git junta sem conflito, mas as duas mudaram ${s.functions.length === 1 ? 'a mesma função' : 'as mesmas funções'} em ${s.path}. Leia o resultado combinado.`,
-      file: s.path,
+      title: `Conferir a lógica com ${g.who}: ${fns.slice(0, 4).join(', ')}${fns.length > 4 ? '…' : ''}`,
+      detail: `O git junta sem conflito, mas as duas branches mudaram ${fns.length === 1 ? 'a mesma função' : `as mesmas ${fns.length} funções`} em ${files.join(', ')}. Leia o resultado combinado.${g.aliases.length ? ` (${g.aliases.join(', ')} aponta${g.aliases.length > 1 ? 'm' : ''} para o mesmo commit: contada uma vez.)` : ''}`,
+      file: files[0] ?? null,
     });
   }
 

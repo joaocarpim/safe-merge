@@ -75,7 +75,11 @@ export function cleanEnv(source: NodeJS.ProcessEnv, allow: string[]): { env: Nod
 }
 
 /** Decide como os testes vão rodar. Nada aqui altera o repositório. */
-export function resolveIsolation(cfg: Config, tools: ToolRunner, platform = process.platform): Isolation | { error: string } {
+/**
+ * Onde os testes rodam. No modo auto, o Docker só é usado se a imagem já estiver baixada (sem puxar da rede)
+ * e servir ao projeto (a imagem padrão é Node: em projeto sem package.json, roda local com ambiente limpo).
+ */
+export function resolveIsolation(cfg: Config, tools: ToolRunner, platform = process.platform, repoDir?: string): Isolation | { error: string } {
   const { withheld } = cleanEnv(process.env, cfg.isolation.envAllow);
   let mode: Isolation['mode'] = 'local';
   let reason: string | undefined;
@@ -87,9 +91,18 @@ export function resolveIsolation(cfg: Config, tools: ToolRunner, platform = proc
     const osType = probe.stdout.trim().toLowerCase();
     const usable = !probe.missing && probe.code === 0 && osType === 'linux';
     const why = probe.missing ? 'não instalado' : probe.code !== 0 ? 'parado' : `em modo de contêineres ${osType || 'desconhecido'} (precisa ser Linux)`;
-    if (usable) mode = 'docker';
-    else if (cfg.isolation.mode === 'docker') return { error: `Docker exigido pela configuração e indisponível (${why})` };
-    else reason = `Docker ${why}: testes rodaram nesta máquina com rede, mas com ambiente limpo`;
+    const image = cfg.isolation.image;
+    const defaultNodeImage = /^node[:@]/.test(image);
+    const notNode = defaultNodeImage && repoDir !== undefined && !existsSync(join(repoDir, 'package.json'));
+    const hasImage = usable && tools(cfg.security.tools.docker, ['image', 'inspect', '--format', '{{.Id}}', image], { timeoutMs: 20_000 }).code === 0;
+    if (usable && hasImage && !notNode) mode = 'docker';
+    else if (cfg.isolation.mode === 'docker') {
+      if (!usable) return { error: `Docker exigido pela configuração e indisponível (${why})` };
+      if (!hasImage) return { error: `Docker exigido pela configuração e a imagem ${image} não está baixada: rode "docker pull ${image}"` };
+      mode = 'docker';
+    } else if (!usable) reason = `Docker ${why}: testes rodaram nesta máquina com rede, mas com ambiente limpo`;
+    else if (notNode) reason = `a imagem ${image} é de Node e o projeto não tem package.json: testes rodaram nesta máquina com ambiente limpo (para isolar, configure isolation.image com uma imagem que tenha o ambiente do projeto)`;
+    else reason = `a imagem ${image} não está baixada (não puxo da rede sozinho): testes rodaram nesta máquina com ambiente limpo. Para isolar sem rede: docker pull ${image}`;
   }
   let traced = false;
   let traceReason: string | undefined;
@@ -204,7 +217,7 @@ export function semanticCheck(
   if (!command) return { ...base, reason: 'nenhum comando de testes configurado' };
 
   const tools = opts.tools ?? runTool;
-  const iso = opts.isolation ?? resolveIsolation(cfg, tools);
+  const iso = opts.isolation ?? resolveIsolation(cfg, tools, process.platform, repoDir);
   if ('error' in iso) return { ...base, status: 'error', reason: iso.error };
   const runner: Runner = { isolation: iso, tools };
 

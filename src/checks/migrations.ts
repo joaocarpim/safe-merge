@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import { compileRegexes } from '../config.js';
-import { addedFiles, listTree } from '../diff.js';
+import { addedFiles, listTree, showFile } from '../diff.js';
 import type { FindingDraft } from '../findings.js';
 import { isAncestor, mergeBase } from '../git.js';
 import type { Check, CheckContext, CheckOutput } from './types.js';
@@ -24,6 +24,26 @@ export function parseMigration(path: string): Migration | null {
   m = parent.match(/^(\d+)[_.-]/);
   if (m) return { path, dir: posix.dirname(dir), name: parent, seq: m[1]! };
   return null;
+}
+
+/**
+ * De qual migração esta depende (o "pai" no grafo). Django: `dependencies = [('app', '0014_x')]` do mesmo app;
+ * Alembic: `down_revision = 'abc123'`. Chave comparável entre branches; vazio se não deu para ler.
+ */
+export function migrationParents(path: string, text: string | null): Array<{ key: string; label: string; tool: 'django' | 'alembic' }> {
+  if (!text) return [];
+  const out: Array<{ key: string; label: string; tool: 'django' | 'alembic' }> = [];
+  const deps = /dependencies\s*=\s*\[([\s\S]*?)\]/.exec(text)?.[1];
+  if (deps && /\.py$/.test(path)) {
+    // app do arquivo: <app>/migrations/0016_x.py
+    const app = posix.basename(posix.dirname(posix.dirname(path)));
+    for (const m of deps.matchAll(/\(\s*['"](\w+)['"]\s*,\s*['"](\w+)['"]\s*\)/g)) {
+      if (m[1] === app) out.push({ key: `django:${app}:${m[2]}`, label: `${app}.${m[2]}`, tool: 'django' });
+    }
+  }
+  const down = /^\s*down_revision\s*(?::[^=]+)?=\s*['"]([\w-]+)['"]/m.exec(text)?.[1];
+  if (down) out.push({ key: `alembic:${down}`, label: down, tool: 'alembic' });
+  return out;
 }
 
 export function compareSeq(a: string, b: string): number {
@@ -72,6 +92,30 @@ export const migrationsCheck: Check = {
       for (const m of ours) {
         const sameDir = theirs.filter((t) => t.dir === m.dir);
         const clash = sameDir.find((t) => compareSeq(t.seq, m.seq) === 0 && t.name !== m.name);
+        // duas migrações novas que partem da mesma (números diferentes, mesmo pai): o grafo fica com duas pontas
+        const ourParents = migrationParents(m.path, showFile(ctx.cwd, ctx.headRef, m.path));
+        const sibling = !clash && ourParents.length > 0
+          ? sameDir.filter((t) => t.name !== m.name).map((t) => ({ t, shared: migrationParents(t.path, showFile(ctx.cwd, other.ref, t.path)).find((pp) => ourParents.some((o) => o.key === pp.key)) })).find((x) => x.shared)
+          : undefined;
+        if (sibling?.shared) {
+          const django = sibling.shared.tool === 'django';
+          const app = sibling.shared.label.split('.')[0];
+          findings.push({
+            category: 'migration',
+            rule: django ? 'parallel-leaf' : 'multiple-heads',
+            title: django ? 'Duas migrações partem da mesma (o Django não migra)' : 'Duas migrações com o mesmo down_revision (duas heads no Alembic)',
+            message: django
+              ? `${m.name} (sua branch) e ${sibling.t.name} (${other.name}) dependem as duas de ${sibling.shared.label}. Com as duas no projeto, o Django encontra duas migrações finais e se recusa a migrar. Quem mergear por segundo roda "python manage.py makemigrations ${app} --merge" (cria a migração que junta as duas) e commita.`
+              : `${m.name} (sua branch) e ${sibling.t.name} (${other.name}) têm o mesmo down_revision (${sibling.shared.label}). Com as duas, o Alembic fica com duas heads e o "alembic upgrade head" falha. Quem mergear por segundo roda "alembic merge heads" e commita.`,
+            severity: isTarget ? 'high' : 'medium',
+            confidence: 'high',
+            file: m.path,
+            line: 1,
+            evidence: `${m.path} e ${sibling.t.path} em ${other.name} dependem de ${sibling.shared.label}`,
+            source: 'safemerge',
+          });
+          continue;
+        }
         if (clash) {
           findings.push({
             category: 'migration',

@@ -87,6 +87,8 @@ check('matrix --jobs 1 --limit 3', back, ['matrix', '--no-fetch', '--no-cache', 
 check('pasta raiz (automático)', ws, ['--no-fetch'], { code: [1], out: /2 repositório\(s\)/ });
 check('workspace --format markdown', ws, ['workspace', '--no-fetch', '--format', 'markdown', '--fail-on', 'never'], { out: /## safemerge: 2 repositório/ });
 check('workspace --all-branches', ws, ['workspace', '--all-branches', '--no-fetch', '--fail-on', 'never'], { out: /todas as branches abertas/ });
+check('sync (remoto × local)', back, ['sync', '--no-fetch'], { out: /safemerge sync/ });
+check('sync --format json', back, ['sync', '--no-fetch', '--format', 'json'], { out: /"branches"/ });
 check('contracts', ws, ['contracts'], { out: /rota|repositório/ });
 check('contracts --format json', ws, ['contracts', '--format', 'json'], { out: /"issues"/ });
 

@@ -102,7 +102,7 @@ export function verifyResolution(input: ResolutionInput): ResolutionResult {
       if (c) checks.push(c);
     }
     if (checks.some((c) => !c.ok)) return;
-    const iso = resolveIsolation(cfg, input.tools);
+    const iso = resolveIsolation(cfg, input.tools, process.platform, repoDir);
     if ('error' in iso) {
       checks.push({ name: 'isolamento', ok: false, detail: iso.error });
       return;
