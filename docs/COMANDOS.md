@@ -178,7 +178,7 @@ Comandos (Ctrl+Shift+P → "safemerge"):
 | Ordem de merge de todas as branches | ordem sugerida (um bloco por repositório) e contrato de API entre eles |
 | Resolver com Claude (ou a IA que você usa) | manda o pedido para a IA escolhida ou detectada |
 | Escolher a IA do "Resolver com IA" | Claude Code, Copilot, Gemini, Codex, Continue, Cline… |
-| Verificar uma proposta de resolução | testa um arquivo resolvido numa cópia temporária; "Aplicar" só se verificada |
+| Verificar uma proposta de resolução | junta as propostas de todos os arquivos em conflito e testa o conjunto numa cópia temporária (sem marcadores, sintaxe, build, testes); sem comando de testes, avisa antes e oferece o detectado; "Aplicar" só se verificada: dentro do merge com o destino, resolve os conflitos (sem git add nem commit); fora do merge, mostra o comando do merge para você rodar |
 | Ver os dois lados do conflito | comparação somente leitura destino ↔ sua branch |
 | Copiar relatório (texto) · Copiar para o PR · Salvar relatório… | compartilhar |
 | Instalar hook pre-push · Testar som | — |
