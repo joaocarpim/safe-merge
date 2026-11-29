@@ -27,6 +27,7 @@ Uso:
                                      (rodar safemerge numa pasta com repositórios dentro faz o mesmo)
   safemerge contracts [pasta]        rotas de API que uma branch do back muda e o front usa (heurística)
   safemerge sync [--no-fetch]        remoto × local: o que não subiu, o que o remoto tem de novo, se enviar atrapalha
+  safemerge comando-pr               (Action) decide se "/safemerge" num comentário do PR dispara a análise
   safemerge aceitar SM-xxxxxxxx --motivo "..." --ate AAAA-MM-DD [--quem nome]
                                      imprime o aceite para colar em .safemerge/aceitos.json (não escreve nada);
                                      também --regra categoria/regra --caminho "src/legado/**" no lugar do id
@@ -560,6 +561,26 @@ async function runAceitar(argv: string[]): Promise<number> {
   return 0;
 }
 
+/** "safemerge comando-pr": decide se um "/safemerge" no PR dispara a análise (para a Action; só lê). */
+async function runComandoPr(argv: string[]): Promise<number> {
+  const { values } = parseArgs({ args: argv, options: { 'event-name': { type: 'string' }, event: { type: 'string' }, pr: { type: 'string' }, comments: { type: 'string' }, format: { type: 'string', default: 'github' } } });
+  const eventName = values['event-name'] ?? process.env.GITHUB_EVENT_NAME;
+  const eventPath = values.event ?? process.env.GITHUB_EVENT_PATH;
+  if (!eventName || !eventPath) throw new UsageError('comando-pr precisa de --event-name e --event (ou GITHUB_EVENT_NAME e GITHUB_EVENT_PATH)');
+  const { decidePrCommand, decisionOutputs, parseComments } = await import('./prcommand.js');
+  const read = (p: string | undefined) => (p && existsSync(p) ? readFileSync(p, 'utf8') : '');
+  const prText = read(values.pr).trim();
+  const d = decidePrCommand({
+    eventName,
+    event: JSON.parse(readFileSync(eventPath, 'utf8')) as Record<string, unknown>,
+    pr: prText ? (JSON.parse(prText) as never) : null,
+    comments: parseComments(read(values.comments)),
+  });
+  process.stdout.write(values.format === 'json' ? `${JSON.stringify(d, null, 2)}\n` : decisionOutputs(d));
+  process.stderr.write(`safemerge: ${d.run ? 'vai analisar' : 'não vai analisar'}: ${d.reason}\n`);
+  return 0;
+}
+
 type Command = (argv: string[]) => Promise<number>;
 
 const COMMANDS: Record<string, () => Promise<Command>> = {
@@ -574,6 +595,7 @@ const COMMANDS: Record<string, () => Promise<Command>> = {
   contracts: async () => runContracts,
   sync: async () => runSync,
   aceitar: async () => runAceitar,
+  'comando-pr': async () => runComandoPr,
 };
 
 /** Opção que o Electron/VS Code exige para rodar um script como Node. Não é nossa: é ignorada. */

@@ -22,12 +22,23 @@ inputs:
     description: Caminho de uma análise anterior (report.json ou texto de comentário com o bloco safemerge:ids). Vazio = procura o último comentário do safemerge no PR (só leitura).
     required: false
     default: ''
+  comando:
+    description: true = só analisa quando alguém com acesso de escrita comenta /safemerge no PR (ou pediu /safemerge sempre). Ver docs/exemplos/safemerge-comando.yml.
+    required: false
+    default: 'false'
+  install-command:
+    description: Instala as dependências antes dos testes (ex.. npm ci). Só roda quando os testes vão rodar (nunca em PR de fork no modo comando).
+    required: false
+    default: ''
   github-token:
     description: Token só de leitura, para o gh listar os PRs abertos e ler os comentários do PR.
     required: false
     default: ${{ github.token }}
 
 outputs:
+  ran:
+    description: true se a análise rodou (no modo comando, false quando ninguém pediu ou quem pediu não pode).
+    value: ${{ steps.gate.outputs.run }}
   level:
     description: Veredito (ok, warn, block).
     value: ${{ steps.analyze.outputs.level }}
@@ -43,11 +54,55 @@ runs:
       working-directory: ${{ github.action_path }}
       run: npm ci --no-audit --no-fund && npm run build
 
-    - name: Ler o comentário anterior do safemerge no PR (só leitura)
+    - name: Decidir se analisa (modo comando lê o evento e os comentários, só leitura)
+      id: gate
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        SM_CLI: ${{ github.action_path }}/dist/cli.js
+        SM_COMANDO: ${{ inputs.comando }}
         SM_PR: ${{ github.event.pull_request.number }}
+        SM_HEAD: ${{ github.head_ref }}
+        SM_BASE: ${{ github.base_ref }}
+        SM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+      run: |
+        if [ "$SM_COMANDO" != "true" ]; then
+          { echo "run=true"; echo "pr=$SM_PR"; echo "head=$SM_HEAD"; echo "base=$SM_BASE"; echo "fork=$SM_FORK"; echo "tests=true"; echo "reason=análise em todo PR"; } >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        extra=()
+        if [ "$GITHUB_EVENT_NAME" = "issue_comment" ]; then
+          num=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).issue?.number ?? '')" "$GITHUB_EVENT_PATH")
+          if [ -n "$num" ] && gh api "repos/$GITHUB_REPOSITORY/pulls/$num" > "$RUNNER_TEMP/safemerge-pr.json" 2>/dev/null; then extra+=(--pr "$RUNNER_TEMP/safemerge-pr.json"); fi
+        elif [ -n "$SM_PR" ]; then
+          # GET apenas: o "/safemerge sempre" vale enquanto estiver nos comentários (nada é guardado)
+          gh api "repos/$GITHUB_REPOSITORY/issues/$SM_PR/comments" --paginate --jq '.[] | {body, author_association, user: .user.login}' > "$RUNNER_TEMP/safemerge-comments.ndjson" 2>/dev/null || : > "$RUNNER_TEMP/safemerge-comments.ndjson"
+          extra+=(--comments "$RUNNER_TEMP/safemerge-comments.ndjson")
+        fi
+        node "$SM_CLI" comando-pr --event-name "$GITHUB_EVENT_NAME" --event "$GITHUB_EVENT_PATH" "${extra[@]}" >> "$GITHUB_OUTPUT"
+
+    - name: Resposta (resumo do job; o safemerge não comenta nem reage no PR)
+      if: steps.gate.outputs.run != 'true'
+      shell: bash
+      env:
+        SM_REASON: ${{ steps.gate.outputs.reason }}
+      run: |
+        { echo "### safemerge não analisou"; echo; echo "$SM_REASON"; } >> "$GITHUB_STEP_SUMMARY"
+        echo "safemerge: $SM_REASON"
+
+    - name: Instalar as dependências (só quando os testes vão rodar)
+      if: steps.gate.outputs.run == 'true' && steps.gate.outputs.tests == 'true' && inputs.install-command != ''
+      shell: bash
+      env:
+        SM_INSTALL: ${{ inputs.install-command }}
+      run: eval "$SM_INSTALL"
+
+    - name: Ler o comentário anterior do safemerge no PR (só leitura)
+      if: steps.gate.outputs.run == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        SM_PR: ${{ steps.gate.outputs.pr }}
         SM_COMPARE: ${{ inputs.compare-with }}
       run: |
         : > "$RUNNER_TEMP/safemerge-prev.md"
@@ -58,19 +113,24 @@ runs:
 
     - name: Analisar
       id: analyze
+      if: steps.gate.outputs.run == 'true'
       shell: bash
       env:
         SM_CLI: ${{ github.action_path }}/dist/cli.js
-        SM_HEAD: ${{ github.head_ref }}
-        SM_BASE: ${{ github.base_ref }}
-        SM_TEST: ${{ inputs.test-command }}
+        SM_PR: ${{ steps.gate.outputs.pr }}
+        SM_HEAD: ${{ steps.gate.outputs.head }}
+        SM_BASE: ${{ steps.gate.outputs.base }}
+        SM_FORK: ${{ steps.gate.outputs.fork }}
+        SM_TEST: ${{ steps.gate.outputs.tests == 'true' && inputs.test-command || '' }}
         SM_BUILD: ${{ inputs.build-command }}
         SM_FAIL_ON: ${{ inputs.fail-on }}
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         set +e
         args=(--format markdown --out "$RUNNER_TEMP/safemerge.md" --sarif "$RUNNER_TEMP/safemerge.sarif" --fail-on never --no-color)
-        if [ -n "$SM_HEAD" ]; then git fetch --quiet origin "$SM_HEAD"; args+=(--head "origin/$SM_HEAD"); fi
+        # PR de fork: a branch está no fork; busca pelo número do PR (só atualiza refs locais do runner)
+        if [ "$SM_FORK" = "true" ] && [ -n "$SM_PR" ]; then git fetch --quiet origin "pull/$SM_PR/head:refs/remotes/origin/pr-$SM_PR"; args+=(--head "origin/pr-$SM_PR")
+        elif [ -n "$SM_HEAD" ]; then git fetch --quiet origin "$SM_HEAD"; args+=(--head "origin/$SM_HEAD"); fi
         if [ -n "$SM_BASE" ]; then args+=(--base "$SM_BASE"); fi
         if [ -n "$SM_TEST" ]; then args+=(--test-cmd "$SM_TEST"); fi
         if [ -n "$SM_BUILD" ]; then args+=(--build-cmd "$SM_BUILD"); fi
@@ -89,6 +149,7 @@ runs:
         cat "$RUNNER_TEMP/safemerge-comment.md" >> "$GITHUB_STEP_SUMMARY"
 
     - name: Aplicar o veredito
+      if: steps.gate.outputs.run == 'true'
       shell: bash
       env:
         SM_LEVEL: ${{ steps.analyze.outputs.level }}

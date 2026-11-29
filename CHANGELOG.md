@@ -22,6 +22,12 @@ nunca altera o repositório nem o remoto.
   em <data>". Segredo e conflito de merge não podem ser aceitos (erro claro). `safemerge aceitar SM-xxxx --motivo …
   --ate …` só imprime o bloco para colar: o safemerge não escreve arquivos. Na comparação com a análise anterior, o
   que foi aceito aparece como "aceito pelo time", não como "corrigido".
+- **`/safemerge` no comentário do PR** (`comando: true` na Action, exemplo em `docs/exemplos/safemerge-comando.yml`):
+  `/safemerge` analisa agora, `/safemerge sempre` a cada push, `/safemerge parar` desliga. Só acesso de escrita
+  dispara; em fork, só mantenedores e sem testes. O "sempre" é relido dos comentários a cada push (nada é guardado)
+  e a resposta vai para o resumo do job (sem reação, comentário ou label). Decisão em `safemerge comando-pr`.
+  Novas entradas `comando` e `install-command` (só roda quando os testes vão rodar), saída `ran`.
+- **Action em PR de fork**: a branch do fork é buscada por `pull/N/head` (antes, `git fetch origin <branch>` falhava).
 
 ## 0.5.0
 

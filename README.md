@@ -355,9 +355,16 @@ jobs:
           fail-on: block
 ```
 
-Entradas: `test-command`, `build-command`, `fail-on` (`block`, `warn`, `never`) e
-`github-token` (só leitura). Saída: `level`. Exemplo comentado em
+Entradas: `test-command`, `build-command`, `install-command`, `fail-on` (`block`, `warn`, `never`),
+`compare-with`, `comando` e `github-token` (só leitura). Saídas: `ran`, `level` e `comment-file` (comentário
+pronto, que o safemerge não publica). Exemplo comentado em
 [`docs/exemplos/safemerge-workflow.yml`](docs/exemplos/safemerge-workflow.yml).
+
+**Só quando alguém pedir:** com [`docs/exemplos/safemerge-comando.yml`](docs/exemplos/safemerge-comando.yml), o
+safemerge analisa quando alguém comenta `/safemerge` no PR, e a cada push depois de `/safemerge sempre` (até
+`/safemerge parar`). Só quem tem acesso de escrita dispara; em PR de fork, só mantenedores, e sem rodar testes. A
+resposta vai para o resumo do job: nada de reação, comentário ou label. O "sempre" não fica guardado em lugar
+nenhum: a cada push o safemerge relê os comentários do PR.
 
 ### 6. Visão do time (matrix)
 

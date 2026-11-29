@@ -28,6 +28,7 @@ OSV-Scanner, TruffleHog, Docker, strace, Mergiraf): sem elas, o relatório marca
 | `safemerge workspace [pasta]` | o mesmo que rodar na pasta raiz; `--all-branches` = todas as branches de cada repositório |
 | `safemerge contracts [pasta]` | rotas de API que uma branch do back cria/remove e o front usa |
 | `safemerge sync` | **remoto × local**: o que não subiu, o que o remoto tem de novo, branches divergentes (e se o push conflitaria), só locais, só no remoto, PR já mergeado com commits novos |
+| `safemerge comando-pr` | (Action) decide se `/safemerge` num comentário do PR dispara a análise |
 | `safemerge aceitar SM-xxxx --motivo "…" --ate AAAA-MM-DD` | imprime o aceite do time para colar em `.safemerge/aceitos.json` (não escreve nada) |
 | `safemerge render --report r.json` | formata um relatório salvo, sem refazer a análise |
 | `safemerge verify-text --report r.json texto.md` | confere ids, commits, PRs, `arquivo:linha` e números escritos por uma IA |
@@ -189,6 +190,17 @@ análise salva e recusa com erro claro.
   { "regra": "risk/http-without-timeout", "caminho": "src/legado/**", "motivo": "…", "ate": "2027-03-31" }
 ]
 ```
+
+## `safemerge comando-pr` (para a Action)
+
+```bash
+safemerge comando-pr --event-name issue_comment --event "$GITHUB_EVENT_PATH" --pr pr.json
+safemerge comando-pr --event-name pull_request --event "$GITHUB_EVENT_PATH" --comments comentarios.ndjson
+```
+
+Decide se um `/safemerge` (ou um `/safemerge sempre` anterior) dispara a análise e imprime `run`, `mode`, `pr`,
+`head`, `base`, `fork`, `tests` e `reason` no formato de `$GITHUB_OUTPUT` (`--format json` para ler). Só lê os
+arquivos que recebe. A Action usa com `comando: true`; veja `docs/exemplos/safemerge-comando.yml`.
 
 ## Relatório salvo, IA e hook
 

@@ -1,0 +1,46 @@
+# Copie para .github/workflows/safemerge-comando.yml no seu repositório.
+#
+# Comente no PR:
+#   /safemerge          analisa agora
+#   /safemerge sempre   analisa agora e a cada push neste PR
+#   /safemerge parar    desliga o "sempre"
+#
+# Quem pode: acesso de escrita (OWNER, MEMBER, COLLABORATOR). Em PR de fork, só mantenedores (OWNER, MEMBER),
+# e os testes não rodam: o código do fork nunca é executado.
+# O "sempre" não é guardado em lugar nenhum: a cada push o safemerge relê os comentários do PR (só leitura).
+# A resposta vai para o resumo do job: o safemerge não reage, não comenta, não põe label e nunca escreve no
+# repositório nem no PR. Usa pull_request (não pull_request_target).
+name: safemerge (comando)
+on:
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read # ler o PR e os comentários (/safemerge, /safemerge sempre e o comentário anterior)
+  issues: read
+
+jobs:
+  safemerge:
+    # filtro rápido; quem decide de verdade (permissão, fork, sempre/parar) é o "safemerge comando-pr", testado
+    if: github.event_name == 'pull_request' || (github.event.issue.pull_request && contains(github.event.comment.body, '/safemerge'))
+    runs-on: ubuntu-latest
+    steps:
+      # O zizmor recomenda fixar as actions pelo SHA do commit. Troque @v4 pelo SHA que você conferir.
+      # Em issue_comment, isto baixa a branch padrão (código confiável); o PR entra só como ref, para análise.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # Para produção, fixe pelo SHA do commit em vez da tag.
+      - uses: joaocarpim/safe-merge@v0.6.0
+        with:
+          comando: true
+          install-command: npm ci # só roda quando os testes vão rodar (nunca em PR de fork)
+          test-command: npm test
+          fail-on: block

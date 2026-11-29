@@ -249,6 +249,24 @@ muda o veredito do merge: é do projeto, não da branch.
 O que ainda não subiu, o que o remoto tem de novo, branch divergente (e se o push conflitaria), só local,
 só no remoto e PR já mergeado com commits novos. Comandos só para copiar; nada é enviado.
 
+## 6k. `/safemerge` no comentário do PR (GitHub Actions)
+
+Com `comando: true` na Action ([exemplo](exemplos/safemerge-comando.yml)), a análise roda só quando pedida:
+
+| Comentário | Efeito |
+| --- | --- |
+| `/safemerge` | analisa agora |
+| `/safemerge sempre` | analisa agora e a cada push neste PR |
+| `/safemerge parar` (ou `nunca`) | desliga o "sempre" |
+
+- O comando vale no começo de uma linha; citação (`> /safemerge`) e texto no meio da frase não contam.
+- Quem pode: `author_association` OWNER, MEMBER ou COLLABORATOR. Em PR de fork, só OWNER e MEMBER, e os testes
+  não rodam (o código do fork nunca é executado; a branch entra só como ref, buscada por `pull/N/head`).
+- "Sempre" não é guardado: a cada push, os comentários do PR são relidos com GET e vale o último
+  `sempre`/`parar` de quem pode.
+- A decisão é do `safemerge comando-pr` (determinístico, testado). A resposta, inclusive o motivo de não ter
+  rodado, vai para o resumo do job: o safemerge não reage, não comenta, não põe label.
+
 ## 7. IA com verificação (plugin do Claude Code)
 
 | Comando | O que garante |

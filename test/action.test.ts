@@ -28,7 +28,7 @@ function runLines(yaml: string): string[] {
 }
 
 describe('GitHub Action', () => {
-  for (const file of ['action.yml', 'docs/exemplos/safemerge-workflow.yml']) {
+  for (const file of ['action.yml', 'docs/exemplos/safemerge-workflow.yml', 'docs/exemplos/safemerge-comando.yml']) {
     it(`${file}: nenhuma expressão \${{ }} dentro de run: (injeção de template)`, () => {
       const yaml = readFileSync(join(root, file), 'utf8');
       const bad = runLines(yaml).filter((l) => l.includes('${{'));
