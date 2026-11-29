@@ -223,7 +223,7 @@ Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Release
 | ![Conflitos](docs/imagens/vscode-conflitos.png) | ![Semântico](docs/imagens/vscode-semantico.png) |
 | **Segurança:** uma caixa por verificação e cartões com onde, evidência e por que importa | **No código:** sublinhado, hover com o lado do destino, aba Problemas e "Neste arquivo" |
 | ![Segurança](docs/imagens/vscode-seguranca.png) | ![Avisos no código](docs/imagens/vscode-hover.png) |
-| **Análise ao vivo:** fases e eventos enquanto roda | **Resolução assistida:** proposta testada numa cópia; "Aplicar" só se verificada |
+| **Análise ao vivo:** fases e eventos enquanto roda | **Resolução assistida:** proposta testada numa cópia; verificada, vira lado a lado + pedido (nada é gravado) |
 | ![Ao vivo](docs/imagens/vscode-ao-vivo.png) | ![Resolução](docs/imagens/vscode-resolucao.png) |
 | **Ordem de merge** de todas as branches abertas | **Motivos:** todos os motivos do veredito e os números |
 | ![Ordem de merge](docs/imagens/vscode-ordem-de-merge.png) | ![Motivos](docs/imagens/vscode-motivos.png) |

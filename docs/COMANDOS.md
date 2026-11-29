@@ -5,8 +5,9 @@ Todos os comandos da CLI abaixo são conferidos de ponta a ponta por `npm run sm
 código de saída e trecho esperado da saída, nos repositórios de demonstração).
 
 Somente leitura: nenhum comando altera branch, índice ou arquivos do seu repositório. As exceções são
-explícitas: `install-hook` grava `.git/hooks/pre-push`, `--save` grava em `.safemerge/runs/` e o
-"Aplicar na minha branch" da extensão grava um arquivo, só depois do seu clique e da confirmação.
+explícitas: `install-hook` grava `.git/hooks/pre-push` e `--save` grava em `.safemerge/runs/`. A extensão não grava
+nos seus arquivos: a proposta verificada aparece lado a lado e vira um pedido com os passos, para você aplicar.
+`safemerge aceitar` só imprime o aceite para você colar.
 
 ## Instalação
 
@@ -243,7 +244,7 @@ Comandos (Ctrl+Shift+P → "safemerge"):
 | Analisar outra branch (local ou remota)… | escolhe entre branches remotas (atualizadas com git fetch) ou locais, a branch (mais recentes primeiro) e o destino; analisa sem trocar a sua branch |
 | Resolver com Claude (ou a IA que você usa) | manda o pedido para a IA escolhida ou detectada |
 | Escolher a IA do "Resolver com IA" | Claude Code, Copilot, Gemini, Codex, Continue, Cline… |
-| Verificar uma proposta de resolução | junta as propostas de todos os arquivos em conflito e testa o conjunto numa cópia temporária (sem marcadores, sintaxe, build, testes); sem comando de testes, avisa antes e oferece o detectado; "Aplicar" só se verificada: dentro do merge com o destino, resolve os conflitos (sem git add nem commit); fora do merge, mostra o comando do merge para você rodar |
+| Verificar uma proposta de resolução | junta as propostas de todos os arquivos em conflito e testa o conjunto numa cópia temporária (sem marcadores, sintaxe, build, testes); sem comando de testes, avisa antes e oferece o detectado; verificada, "Ver mudança e gerar pedido" abre cada arquivo lado a lado com a proposta e gera o pedido (passos, inclusive o comando do merge se você ainda não começou, e o relatório completo); a extensão não grava nada |
 | Ver os dois lados do conflito | comparação somente leitura destino ↔ sua branch |
 | Copiar relatório (texto) · Copiar para o PR · Salvar relatório… | compartilhar |
 | Instalar hook pre-push · Testar som | — |

@@ -43,6 +43,14 @@ export function renderPrompt(report: AnalysisReport, opts: PromptOptions = {}): 
   for (const r of report.verdict.reasons) line(`- ${r.level === 'block' ? '[bloqueia]' : r.level === 'warn' ? '[aviso]' : '[info]'} ${r.text}`);
   line();
 
+  const pv = report.previous;
+  if (pv) {
+    line(`## Desde a análise anterior (${pv.previousAt.slice(0, 16).replace('T', ' ')})`);
+    line(`${pv.resolved.length} corrigido(s), ${pv.added.length} novo(s), ${pv.remaining.length} continua(m)${pv.accepted?.length ? `, ${pv.accepted.length} aceito(s) pelo time` : ''}. Não volte a mexer no que já foi corrigido.`);
+    for (const x of pv.added) line(`- novo: ${x.title}${x.file ? ` (${x.file})` : ''}`);
+    line();
+  }
+
   for (const t of report.targets.filter((x) => x.conflicts.length > 0)) {
     line(`## Conflitos com \`${t.target}\``);
     for (const c of t.conflicts) {
@@ -101,6 +109,11 @@ export function renderPrompt(report: AnalysisReport, opts: PromptOptions = {}): 
     line();
   }
 
+  if (report.discarded?.length) {
+    line('## Descartados na confirmação (não são problema; não mexa por causa deles)');
+    for (const f of report.discarded) line(`- ${f.title}${findingWhere(f) ? ` — ${findingWhere(f)}` : ''}: ${f.verificacao?.motivo ?? ''}`);
+    line();
+  }
   if (report.fragile?.length) {
     line('## Frágil por perto (não bloqueia; cuidado redobrado ao mexer)');
     for (const s of report.fragile) line(`- ${s.file} (${s.touched} linha(s) mexida(s)): ${s.reasons.map((r) => r.text).join('; ')}`);

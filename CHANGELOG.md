@@ -32,6 +32,8 @@ nunca altera o repositório nem o remoto.
   (com o id) e quando tiveram muitos commits de correção recentes no destino (`fragile.fixDays`, padrão 90 dias;
   `fragile.minFixes`, padrão 3). No máximo `fragile.max` (10) arquivos, ordenados por quanto a branch mexe. Nunca
   muda o veredito. Aparece no terminal, no Markdown, no HTML, no pedido para IA e na extensão.
+- **Pedido para IA completo**: `--format prompt` traz também o que mudou desde a análise anterior, os aceitos pelo
+  time, os descartados na confirmação e o frágil por perto.
 - **Action em PR de fork**: a branch do fork é buscada por `pull/N/head` (antes, `git fetch origin <branch>` falhava).
 
 ## 0.5.0
