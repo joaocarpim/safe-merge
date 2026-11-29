@@ -53,7 +53,7 @@ check('workspace --help', ws, ['workspace', '--help'], { out: /--all-branches/ }
 // analyze: formatos e opções
 const A = ['--no-fetch', '--prs-file', 'prs.json'];
 check('analyze (texto)', back, A, { code: [1], out: /NÃO MERGEAR/ });
-for (const [fmt, re] of [['markdown', /## safemerge[\s\S]*Plano para mergear/], ['json', /"plan": \[/], ['html', /<!doctype html>/i], ['sarif', /"version": "2\.1\.0"/], ['github', /::error/], ['prompt', /Plano do safemerge/]]) {
+for (const [fmt, re] of [['markdown', /## safemerge[\s\S]*Plano para mergear/], ['json', /"plan": \[/], ['html', /<!doctype html>/i], ['sarif', /"version": "2\.1\.0"/], ['github', /::error/], ['prompt', /Plano do safemerge/], ['pr-comment', /<!-- safemerge:ids /]]) {
   check(`analyze --format ${fmt}`, back, [...A, '--format', fmt], { code: [1], out: re });
 }
 check('analyze --fail-on never', back, [...A, '--fail-on', 'never'], { code: [0] });
@@ -105,6 +105,13 @@ writeFileSync(text, 'O conflito está em src/server/services/orcamento.js:3.\n')
 check('verify-text', back, ['verify-text', '--report', report, text], { code: [0, 1], out: /./ });
 check('verify-resolution', back, ['verify-resolution', '--target', 'dev', '--file', `src/server/services/orcamento.js=${proposal}`, '--format', 'json'], { code: [0, 1], out: /"status"/ });
 check('replay --limit 5', back, ['replay', '--limit', '5'], { out: /merge/i });
+check('analyze --format json --out', back, [...A, '--format', 'json', '--out', join(tmp, 'r.json'), '--fail-on', 'never'], { file: join(tmp, 'r.json') });
+check('analyze --compare-with', back, [...A, '--compare-with', join(tmp, 'r.json'), '--fail-on', 'never'], { out: /DESDE A ÚLTIMA ANÁLISE/ });
+check('aceitar (só imprime)', back, ['aceitar', 'SM-1234abcd', '--motivo', 'legado', '--ate', '2027-01-31'], { out: /"motivo": "legado"/ });
+check('aceitar sem motivo (erro)', back, ['aceitar', 'SM-1234abcd', '--ate', '2027-01-31'], { code: [2] });
+writeFileSync(join(tmp, 'ev.json'), JSON.stringify({ action: 'created', issue: { number: 1, pull_request: {} }, comment: { body: '/safemerge', author_association: 'MEMBER' } }));
+writeFileSync(join(tmp, 'pr.json'), JSON.stringify({ number: 1, head: { ref: 'feat', repo: { full_name: 'o/r' } }, base: { ref: 'dev', repo: { full_name: 'o/r' } } }));
+check('comando-pr', back, ['comando-pr', '--event-name', 'issue_comment', '--event', join(tmp, 'ev.json'), '--pr', join(tmp, 'pr.json')], { out: /^run=true$/m });
 check('install-hook', back, ['install-hook'], { out: /hook/i, file: join(back, '.git', 'hooks', 'pre-push') });
 check('comando desconhecido', back, ['nao-existe'], { code: [2], out: /comando desconhecido/ });
 

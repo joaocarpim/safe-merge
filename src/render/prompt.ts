@@ -101,6 +101,11 @@ export function renderPrompt(report: AnalysisReport, opts: PromptOptions = {}): 
     line();
   }
 
+  if (report.fragile?.length) {
+    line('## Frágil por perto (não bloqueia; cuidado redobrado ao mexer)');
+    for (const s of report.fragile) line(`- ${s.file} (${s.touched} linha(s) mexida(s)): ${s.reasons.map((r) => r.text).join('; ')}`);
+    line();
+  }
   if (report.accepted?.length) {
     line('## Aceitos pelo time (não mexa sem combinar)');
     for (const f of report.accepted) line(`- [${f.id}] ${f.title}${findingWhere(f) ? ` — ${findingWhere(f)}` : ''}: ${f.aceite?.motivo ?? ''} (até ${f.aceite?.ate ?? '?'})`);

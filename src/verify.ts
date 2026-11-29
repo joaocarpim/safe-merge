@@ -57,6 +57,11 @@ export function reportCounts(r: AnalysisReport): Map<Unit, Set<number>> {
     }
   }
   add('conflito', conflictsTotal);
+  // frágil por perto: linhas mexidas por arquivo e commits de correção recentes
+  for (const s of r.fragile ?? []) {
+    add('linha', s.touched);
+    for (const x of s.reasons) if (x.count !== undefined) add('commit', x.count);
+  }
   add('arquivo', conflictsTotal);
   for (const o of r.overlaps) {
     add('arquivo', o.sharedFiles.length);
@@ -104,7 +109,9 @@ function knownLocations(r: AnalysisReport): Map<string, Set<number>> {
 export function verifyText(text: string, report: AnalysisReport): VerifyResult {
   const claims: Claim[] = [];
   const json = JSON.stringify(report);
-  const ids = new Set(report.findings.map((f) => f.id));
+  // achados, aceitos pelo time, descartados na confirmação e problemas antigos de 'frágil por perto'
+  const ids = new Set([...report.findings, ...(report.accepted ?? []), ...(report.discarded ?? [])].map((f) => f.id));
+  for (const s of report.fragile ?? []) for (const x of s.reasons) if (x.id) ids.add(x.id);
   const prs = new Set(report.overlaps.flatMap((o) => (o.pr ? [o.pr.number] : [])));
   const counts = reportCounts(report);
   const locations = knownLocations(report);

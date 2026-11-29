@@ -24,6 +24,7 @@ import { detectTestCommand } from './testcmd.js';
 import { buildPlan, type PlanStep } from './plan.js';
 import { applyAccepted, loadAcceptRules } from './accept.js';
 import { confirmDrafts } from './confirm.js';
+import { fragileSpots, type FragileSpot } from './fragile.js';
 import { semanticCheck, type SemanticResult } from './semantic.js';
 import { SECURITY_CHECKS, type Check, type CheckContext, type CheckOutput } from './checks/index.js';
 import { finalizeFindings, type CoverageEntry, type Finding, type FindingDraft } from './findings.js';
@@ -102,6 +103,8 @@ export interface AnalysisReport {
   discarded: Finding[];
   /** Achados aceitos pelo time (motivo e prazo em `aceite`): fora do veredito, nunca escondidos. */
   accepted: Finding[];
+  /** Frágil por perto (não bloqueia): arquivos tocados sem teste, com problema antigo ou muitas correções recentes. */
+  fragile: FragileSpot[];
   /** De onde veio cada lado da comparação: remoto ou local, quando foi atualizado, e se é o mais atualizado. */
   sources: RefSource[];
   /** Comparação com a análise anterior da mesma branch e destino (preenchida pela CLI, se houver). */
@@ -675,6 +678,10 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
   const acceptance = applyAccepted(finalizeFindings(confirmed.kept, cfg.security), loadAcceptRules(cwd, cfg.aceitos), new Date(opts.now?.() ?? Date.now()).toISOString().slice(0, 10));
   const findings = acceptance.kept;
   const accepted = acceptance.accepted;
+  // frágil por perto: contexto dos arquivos tocados, fora do veredito
+  const fragile: FragileSpot[] = primaryMerge?.mergeBase
+    ? fragileSpots({ cwd, mergeBase: primaryMerge.mergeBase, headRef: head.ref, targetRef: primary.ref, targetName: primary.name, cfg: cfg.fragile, nowMs: opts.now?.() })
+    : [];
   const discarded = finalizeFindings(confirmed.discarded, cfg.security).map((f) => ({ ...f, level: 'info' as const }));
 
   const report: AnalysisReport = {
@@ -691,6 +698,7 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
     findings,
     discarded,
     accepted,
+    fragile,
     coverage,
     summary: summarize({ primary: primary.name, targets: merges, overlaps, semantic, findings, coverage, discarded, accepted }),
     inputs: {

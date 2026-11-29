@@ -58,6 +58,8 @@ export interface Config {
   };
   /** Aceites do time (ver accept.ts); também podem ficar em .safemerge/aceitos.json. */
   aceitos: unknown[];
+  /** "Frágil por perto" (só informativo): janela de commits de correção, mínimo para contar e máximo listado. */
+  fragile: { fixDays: number; minFixes: number; max: number };
   mergiraf: {
     /** Tenta o Mergiraf (se instalado) nos arquivos em conflito para separar conflito real de conflito só de linha. */
     enabled: boolean;
@@ -133,6 +135,7 @@ export const DEFAULT_CONFIG: Config = {
     ],
   },
   aceitos: [],
+  fragile: { fixDays: 90, minFixes: 3, max: 10 },
   mergiraf: { enabled: true },
   process: { maxFiles: 40, maxLines: 1000, minDescription: 30, requiredSections: [] },
   domain: {

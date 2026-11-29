@@ -279,6 +279,9 @@ export function renderHtml(report: AnalysisReport): string {
     add(step(b ? 'block' : w ? 'warn' : 'info', 'Segurança e deploy', summary, report.findings.map(findingItem).join('')));
   }
 
+  if (report.fragile?.length) {
+    add(step('info', 'Frágil por perto (não bloqueia)', `${report.fragile.length} arquivo(s) que a branch mexe e que já eram frágeis`, report.fragile.map((s) => `<div class="item"><span class="sev info"></span><div><div class="head"><b class="mono">${esc(s.file)}</b>${tag('none', `${s.touched} linha(s)`)}</div>${s.reasons.map((r) => `<p class="meta">${esc(r.text)}</p>`).join('')}</div></div>`).join('')));
+  }
   if (report.accepted?.length) {
     add(step('info', 'Aceitos pelo time', `${report.accepted.length} achado(s) fora do veredito até o prazo de cada aceite`, report.accepted.map(findingItem).join('')));
   }

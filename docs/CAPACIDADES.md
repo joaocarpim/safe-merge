@@ -249,6 +249,20 @@ muda o veredito do merge: é do projeto, não da branch.
 O que ainda não subiu, o que o remoto tem de novo, branch divergente (e se o push conflitaria), só local,
 só no remoto e PR já mergeado com commits novos. Comandos só para copiar; nada é enviado.
 
+## 6l. Frágil por perto (não bloqueia)
+
+Contexto dos arquivos que a branch mexe, só informativo: **nunca muda o veredito**. Para cada arquivo de código
+tocado (fora de testes e gerados):
+
+| Sinal | Como é medido |
+| --- | --- |
+| Sem teste | nenhum teste com o nome do arquivo e nenhum teste que o mencione (um `git grep` nas pastas de teste) |
+| Problema antigo | as regras internas de vulnerabilidade rodam na versão do **destino**: o que acharem já existia antes da branch (com o id `SM-…`) |
+| Muitas correções recentes | commits com fix/corrige/conserta/bug/hotfix no arquivo, no destino, nos últimos `fragile.fixDays` dias (padrão 90), a partir de `fragile.minFixes` (padrão 3) |
+
+No máximo `fragile.max` arquivos (padrão 10), ordenados por quantas linhas a branch mexe. Custa poucas chamadas
+ao git no total (não uma por arquivo). Desligar: `"fragile": { "max": 0 }`.
+
 ## 6k. `/safemerge` no comentário do PR (GitHub Actions)
 
 Com `comando: true` na Action ([exemplo](exemplos/safemerge-comando.yml)), a análise roda só quando pedida:

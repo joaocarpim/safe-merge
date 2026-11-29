@@ -181,6 +181,14 @@ export function renderMarkdown(report: AnalysisReport): string {
     line();
   }
 
+  if (report.fragile?.length) {
+    line(`### Frágil por perto (${report.fragile.length}, não bloqueia)`);
+    line();
+    line('_Arquivos que a branch mexe e que já eram frágeis: sem teste, com problema antigo ou muitas correções recentes. Só contexto: não muda o veredito._');
+    line();
+    for (const s of report.fragile) line(`- \`${s.file}\` (${s.touched} linha(s) mexida(s)): ${s.reasons.map((r) => escHtml(r.text)).join('; ')}`);
+    line();
+  }
   if (report.accepted?.length) {
     line(`### Aceitos pelo time (${report.accepted.length})`);
     line();

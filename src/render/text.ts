@@ -185,6 +185,15 @@ export function renderText(report: AnalysisReport, opts: TextOptions): string {
     }
     line();
   }
+  const fragile = report.fragile ?? [];
+  if (fragile.length > 0) {
+    line(c.bold(`FRÁGIL POR PERTO (${fragile.length}) · não bloqueia`));
+    for (const s of fragile) {
+      line(`  ${c.dim('◦')} ${s.file}${c.dim(` · ${s.touched} linha(s) mexida(s)`)}`);
+      for (const r of s.reasons) line(c.dim(`      ${r.text}`));
+    }
+    line();
+  }
   const accepted = report.accepted ?? [];
   if (accepted.length > 0) {
     line(c.bold(`ACEITOS PELO TIME (${accepted.length}) · fora do veredito até o prazo`));
