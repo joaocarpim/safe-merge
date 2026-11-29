@@ -160,7 +160,7 @@ async function runAnalyze(argv: string[]): Promise<number> {
   const prsFile = values['prs-file'];
   const listPrs = prsFile ? () => ({ prs: parsePrList(readFileSync(prsFile, 'utf8')) }) : undefined;
 
-  const report = analyze({
+  const report: AnalysisReport = analyze({
     cwd: root,
     cfg,
     head: values.head,
@@ -177,6 +177,12 @@ async function runAnalyze(argv: string[]): Promise<number> {
     emit: emitter?.emit,
     body: values['body-file'] ? readFileSync(values['body-file'], 'utf8') : (values.body ?? null),
   });
+  {
+    // a análise anterior da mesma branch e destino (só leitura de .safemerge/runs): resolvidos, que continuam e novos
+    const { compareReports, previousReport } = await import('./compare.js');
+    const prev = previousReport(root, report.head.name, report.primary, runDir ? runDir.split(/[\\/]/).pop() : undefined);
+    if (prev) report.previous = compareReports(prev, report);
+  }
 
   if (values.save) {
     mkdirSync(runDir, { recursive: true });

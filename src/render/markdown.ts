@@ -37,6 +37,18 @@ export function renderMarkdown(report: AnalysisReport): string {
   const badge = v.level === 'block' ? '🔴' : v.level === 'warn' ? '🟡' : '🟢';
 
   line(`## safemerge: \`${report.head.name ?? 'HEAD'}\` → \`${report.primary}\``);
+  const dest = report.sources?.find((x) => x.role === 'destino');
+  if (dest) {
+    line();
+    line(`_Comparado com: ${dest.note}${dest.freshest ? '' : ' (pode não ser a mais atualizada)'}_`);
+  }
+  if (report.previous) {
+    const pv = report.previous;
+    line();
+    line(`**Desde a última análise** (${pv.previousAt.slice(0, 16).replace('T', ' ')}): ✅ ${pv.resolved.length} resolvido(s) · ${pv.remaining.length} continua(m) · ${pv.added.length} novo(s)`);
+    for (const x of pv.resolved.slice(0, 10)) line(`- ✅ ${x.title}${x.file ? ` (\`${x.file}\`)` : ''}`);
+    for (const x of pv.added.slice(0, 10)) line(`- 🆕 ${x.title}${x.file ? ` (\`${x.file}\`)` : ''}`);
+  }
   line(`<sub>commit \`${report.head.shortSha}\`</sub>`);
   line();
   line(`**${badge} ${verdictTitle(v.level)}**`);

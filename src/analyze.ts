@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { basename } from 'node:path';
+import { statSync } from 'node:fs';
+import { basename, isAbsolute, join } from 'node:path';
+import type { RunComparison } from './compare.js';
 import { VERSION } from './version.js';
 import {
   currentBranch,
@@ -94,6 +96,10 @@ export interface AnalysisReport {
   inputs: AnalysisInputs;
   /** Branches (a sua e os destinos) cuja versão local difere da do remoto. */
   divergence: Divergence[];
+  /** De onde veio cada lado da comparação: remoto ou local, quando foi atualizado, e se é o mais atualizado. */
+  sources: RefSource[];
+  /** Comparação com a análise anterior da mesma branch e destino (preenchida pela CLI, se houver). */
+  previous?: RunComparison;
   warnings: string[];
   verdict: Verdict;
   /** O que fazer, em ordem, para esta branch poder entrar (calculado do relatório, sem IA). */
@@ -163,6 +169,27 @@ export interface AnalysisInputs {
   isolation: string;
 }
 
+export interface RefSource {
+  /** destino (o que decide o veredito), outro destino, ou a sua branch. */
+  role: 'destino' | 'outro destino' | 'sua branch';
+  name: string;
+  /** Ref usada na análise (ex.: refs/remotes/origin/develop). */
+  ref: string;
+  kind: 'remoto' | 'local';
+  sha: string;
+  lastCommit: { date: string; subject: string } | null;
+  /** O remoto foi atualizado agora (git fetch deu certo)? */
+  fetchedNow: boolean;
+  /** Última atualização do remoto (data do FETCH_HEAD), se conhecida. */
+  lastFetchAt: string | null;
+  /** A cópia local desta branch em relação à usada (commits que só a local tem / que só a usada tem). */
+  local: { exists: boolean; ahead: number; behind: number } | null;
+  /** A versão usada é a mais atualizada que existe neste computador? */
+  freshest: boolean;
+  /** Explicação em português. */
+  note: string;
+}
+
 export class UsageError extends Error {
   override name = 'UsageError';
 }
@@ -173,7 +200,8 @@ function resolveHead(cwd: string, remote: string | null, head?: string): { name:
     if (!name) throw new UsageError('HEAD está solto (sem branch). Informe a branch com --head.');
     return { name, ref: 'HEAD' };
   }
-  const candidates = [`refs/heads/${head}`, ...(remote ? [`refs/remotes/${remote}/${head}`] : []), head];
+  // "origin/feat/x" (escolhida entre as remotas) é a ref remota, não uma branch local com esse nome
+  const candidates = [...(remote && head.startsWith(`${remote}/`) ? [`refs/remotes/${head}`] : []), `refs/heads/${head}`, ...(remote ? [`refs/remotes/${remote}/${head}`] : []), head];
   const ref = candidates.find((c) => refExists(cwd, c));
   if (!ref) throw new UsageError(`branch não encontrada: ${head}`);
   return { name: head, ref };
@@ -211,7 +239,7 @@ function observedFindings(r: SemanticResult): FindingDraft[] {
   return out;
 }
 
-type VerdictInput = Pick<AnalysisReport, 'primary' | 'targets' | 'overlaps' | 'semantic' | 'head' | 'warnings'> & Partial<Pick<AnalysisReport, 'remote'>> & Partial<Pick<AnalysisReport, 'findings' | 'coverage'>>;
+type VerdictInput = Pick<AnalysisReport, 'primary' | 'targets' | 'overlaps' | 'semantic' | 'head' | 'warnings'> & Partial<Pick<AnalysisReport, 'remote' | 'sources' | 'fetched'>> & Partial<Pick<AnalysisReport, 'findings' | 'coverage'>>;
 
 export function buildVerdict(report: VerdictInput, cfg: Config): Verdict {
   const reasons: Reason[] = [];
@@ -318,6 +346,16 @@ export function buildVerdict(report: VerdictInput, cfg: Config): Verdict {
     add('info', `${plural(uncovered.length, 'verificação sem cobertura', 'verificações sem cobertura')}: ${uncovered.map((c) => c.label).join(', ')}`);
   }
 
+  const dest = report.sources?.find((x) => x.role === 'destino');
+  if (dest) {
+    if (dest.kind === 'remoto' && !dest.fetchedNow && report.remote) {
+      add(report.fetched === false && dest.note.includes('não consegui') ? 'warn' : 'info', `comparei com ${dest.note}: pode não ser a versão mais atualizada do remoto`);
+    } else if (dest.kind === 'local' && dest.local && dest.local.behind > 0) {
+      add('warn', `comparei com a ${dest.name} LOCAL, que está ${dest.local.behind} commit(s) atrás do remoto: rode git fetch / git pull ou analise sem --no-fetch`);
+    } else if (dest.local && dest.local.ahead > 0 && dest.kind === 'remoto') {
+      add('info', `comparei com ${report.remote}/${dest.name} (o que o time tem); a sua ${dest.name} local tem ${dest.local.ahead} commit(s) que não estão no remoto e ficaram de fora`);
+    }
+  }
   if (report.head.dirty) add('info', 'há alterações não commitadas; a análise considera só o que está commitado');
 
   const rank = { block: 0, warn: 1, info: 2 } as const;
@@ -379,6 +417,56 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
       );
     }
   }
+
+  const lastFetchAt = (() => {
+    const fp = git(cwd, ['rev-parse', '--git-path', 'FETCH_HEAD']).stdout.trim();
+    try {
+      return fp ? statSync(isAbsolute(fp) ? fp : join(cwd, fp)).mtime.toISOString() : null;
+    } catch {
+      return null;
+    }
+  })();
+  const commitInfo = (ref: string) => {
+    const out = git(cwd, ['log', '-1', '--format=%cI%x1f%s', ref]).stdout.trim();
+    if (!out) return null;
+    const [date = '', subject = ''] = out.split('\x1f');
+    return { date, subject };
+  };
+  const fetchNote = fetched ? 'atualizado agora (git fetch)' : opts.fetch === false ? `sem fetch (--no-fetch)${lastFetchAt ? `; última atualização em ${lastFetchAt.slice(0, 16).replace('T', ' ')}` : ''}` : `não consegui atualizar${lastFetchAt ? `; última atualização em ${lastFetchAt.slice(0, 16).replace('T', ' ')}` : ''}`;
+  const sourceOf = (b: BranchRef, role: RefSource['role']): RefSource => {
+    const isRemote = Boolean(remote) && b.ref.startsWith(`refs/remotes/${remote}/`);
+    const sha = revParse(cwd, b.ref);
+    const localRef = `refs/heads/${b.name}`;
+    const remoteRef = remote ? `refs/remotes/${remote}/${b.name}` : null;
+    let local: RefSource['local'] = null;
+    let freshest = true;
+    let note = '';
+    if (isRemote) {
+      const hasLocal = refExists(cwd, localRef);
+      if (hasLocal) {
+        const [ahead = '0', behind = '0'] = git(cwd, ['rev-list', '--left-right', '--count', `${localRef}...${b.ref}`]).stdout.trim().split(/\s+/);
+        local = { exists: true, ahead: Number(ahead), behind: Number(behind) };
+      } else local = { exists: false, ahead: 0, behind: 0 };
+      const loc = !local.exists ? 'você não tem cópia local' : local.ahead && local.behind ? `sua ${b.name} local divergiu (${local.ahead} commit(s) só nela, ${local.behind} só no remoto)` : local.behind ? `sua ${b.name} local está ${local.behind} commit(s) atrás (rode git pull)` : local.ahead ? `sua ${b.name} local tem ${local.ahead} commit(s) que não estão no remoto` : `sua ${b.name} local é igual`;
+      // local com commits que o remoto não tem: a do remoto não é a mais nova que existe aqui
+      if (local.ahead > 0) freshest = false;
+      if (!fetched) freshest = false;
+      note = `${remote}/${b.name} (remoto, ${fetchNote}); ${loc}`;
+    } else {
+      const hasRemote = remoteRef ? refExists(cwd, remoteRef) : false;
+      if (hasRemote) {
+        const [ahead = '0', behind = '0'] = git(cwd, ['rev-list', '--left-right', '--count', `${b.ref}...${remoteRef}`]).stdout.trim().split(/\s+/);
+        local = { exists: true, ahead: Number(ahead), behind: Number(behind) };
+        if (local.behind > 0) freshest = false;
+        note = local.behind ? `${b.name} local: ${remote}/${b.name} tem ${local.behind} commit(s) que ela não tem (rode git pull)` : local.ahead ? `${b.name} local, com ${local.ahead} commit(s) ainda não enviados` : `${b.name} local, igual a ${remote}/${b.name}`;
+      } else note = remote ? `${b.name} local (não existe no remoto)` : `${b.name} local (repositório sem remoto)`;
+    }
+    return { role, name: b.name, ref: b.ref, kind: isRemote ? 'remoto' : 'local', sha, lastCommit: commitInfo(b.ref), fetchedNow: fetched, lastFetchAt, local, freshest, note };
+  };
+  const sources: RefSource[] = [
+    ...(head.name ? [sourceOf({ name: remote && head.ref.startsWith(`refs/remotes/${remote}/`) ? head.ref.slice(`refs/remotes/${remote}/`.length) : head.name, ref: head.ref === 'HEAD' ? `refs/heads/${head.name}` : head.ref }, 'sua branch')] : []),
+    ...targets.map((t) => sourceOf(t, t.name === primary.name ? 'destino' : 'outro destino')),
+  ];
 
   emit({ type: 'run.start', head: head.name ?? head.ref, headSha: shortSha(headSha), targets: targets.map((t) => t.name) });
 
@@ -593,6 +681,7 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
       isolation: cfg.isolation.mode,
     },
     divergence,
+    sources,
     warnings,
     verdict: { level: 'ok', reasons: [] },
     plan: [],

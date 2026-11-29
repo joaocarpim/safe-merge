@@ -61,6 +61,9 @@ check('analyze --fail-on warn', back, [...A, '--fail-on', 'warn'], { code: [1] }
 check('analyze --out', back, [...A, '--format', 'markdown', '--out', join(tmp, 'r.md'), '--fail-on', 'never'], { file: join(tmp, 'r.md') });
 check('analyze --sarif', back, [...A, '--sarif', join(tmp, 'r.sarif'), '--fail-on', 'never'], { file: join(tmp, 'r.sarif') });
 check('analyze --save', back, [...A, '--save', '--fail-on', 'never'], { out: /salvo em/ });
+check('analyze de novo (compara com a anterior)', back, [...A, '--save', '--fail-on', 'never'], { out: /DESDE A ÚLTIMA ANÁLISE/ });
+check('analyze mostra de onde veio o destino', back, [...A, '--fail-on', 'never'], { out: /COMPARADO COM[\s\S]*origin\/dev \(remoto/ });
+check('analyze --head origin/<branch> (remota)', back, ['--no-fetch', '--head', 'origin/feat/agenda', '--fail-on', 'never'], { out: /origin\/feat\/agenda \(remoto/ });
 check('analyze --head (outra branch)', back, [...A, '--head', 'feat/galeria-fotos'], { code: [0, 1], out: /feat\/galeria-fotos/ });
 check('analyze --base / --target', back, [...A, '--base', 'main', '--target', 'main', '--fail-on', 'never'], { out: /main/ });
 check('analyze --body', back, [...A, '--body', 'ajuste', '--format', 'json', '--fail-on', 'never'], { out: /descrição passada em --body/ });

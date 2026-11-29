@@ -74,6 +74,18 @@ safemerge --fail-on warn                    # CI: sai com 1 também nos avisos
 | `--config <arquivo>` | configuração (padrão: `.safemerge/config.json`) |
 | `--no-color` | sem cores |
 
+**De onde veio cada lado (seção "COMPARADO COM").** O destino é sempre a versão do **remoto** (`origin/develop`),
+atualizada por `git fetch` antes da análise, quando existe; a sua cópia local da develop não entra. O
+relatório diz qual ref foi usada, se o remoto foi atualizado agora (ou a data da última atualização, com
+`--no-fetch` ou se o fetch falhar) e como a sua develop local está em relação a ela (atrás, à frente,
+divergente). Quando não dá para garantir que é a versão mais atualizada, vira motivo no veredito. Para
+analisar uma branch remota sem baixá-la: `safemerge --head origin/feat/x`.
+
+**Segunda análise (seção "DESDE A ÚLTIMA ANÁLISE").** Cada análise se compara com a anterior da mesma
+branch e destino (salva em `.safemerge/runs/` com `--save`): o que foi **resolvido**, o que **continua** e o
+que é **novo** (achados, conflitos, testes no merge, outras branches em conflito). Se a linha do problema
+mudou de texto mas a mesma regra continua no mesmo arquivo, conta como "continua", não como resolvido.
+
 O relatório traz o **plano para mergear**: o que fazer, em ordem, para a branch poder entrar (calculado
 sem IA, cada passo com arquivo, linha, evidência e comando quando existem). Ele aparece no terminal, no
 Markdown, no JSON (`plan`) e no pedido para IA (`--format prompt`).
@@ -194,6 +206,7 @@ Comandos (Ctrl+Shift+P → "safemerge"):
 | Abrir relatório | painel com abas: Visão geral, Plano, Motivos, Conflitos, Branches, Semântico, Segurança, Testes, Cobertura |
 | Ordem de merge de todas as branches | ordem sugerida (um bloco por repositório) e contrato de API entre eles |
 | Remoto × local | o que não subiu, o que chegou no remoto, divergências e se enviar atrapalha (o mesmo que `safemerge sync`) |
+| Analisar outra branch (local ou remota)… | escolhe entre branches remotas (atualizadas com git fetch) ou locais, a branch (mais recentes primeiro) e o destino; analisa sem trocar a sua branch |
 | Resolver com Claude (ou a IA que você usa) | manda o pedido para a IA escolhida ou detectada |
 | Escolher a IA do "Resolver com IA" | Claude Code, Copilot, Gemini, Codex, Continue, Cline… |
 | Verificar uma proposta de resolução | junta as propostas de todos os arquivos em conflito e testa o conjunto numa cópia temporária (sem marcadores, sintaxe, build, testes); sem comando de testes, avisa antes e oferece o detectado; "Aplicar" só se verificada: dentro do merge com o destino, resolve os conflitos (sem git add nem commit); fora do merge, mostra o comando do merge para você rodar |

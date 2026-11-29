@@ -74,6 +74,26 @@ export function renderText(report: AnalysisReport, opts: TextOptions): string {
   if (v.reasons.length === 0) line(`  ${c.green('✓')} sem conflitos e sem avisos`);
   line();
 
+  const prev = report.previous;
+  if (prev) {
+    const when = prev.previousAt.slice(0, 16).replace('T', ' ');
+    line(c.bold(`DESDE A ÚLTIMA ANÁLISE (${when}${prev.headChanged ? ', com commits novos na branch' : ', sem commits novos'})`));
+    line(`  ${c.green(`✓ ${prev.resolved.length} resolvido(s)`)} · ${prev.remaining.length} continua(m) · ${prev.added.length ? c.yellow(`${prev.added.length} novo(s)`) : '0 novo(s)'}${prev.verdictBefore !== prev.verdictNow ? ` · veredito: ${prev.verdictBefore} → ${prev.verdictNow}` : ''}`);
+    for (const x of prev.resolved.slice(0, 10)) line(`    ${c.green('✓')} ${x.title}${x.file ? c.dim(` (${x.file})`) : ''}`);
+    for (const x of prev.added.slice(0, 10)) line(`    ${c.yellow('+')} ${x.title}${x.file ? c.dim(` (${x.file})`) : ''}`);
+    for (const x of prev.remaining.slice(0, 10)) line(`    ${c.dim('·')} continua: ${x.title}${x.file ? c.dim(` (${x.file})`) : ''}`);
+    line();
+  }
+
+  if (report.sources?.length) {
+    line(c.bold('COMPARADO COM'));
+    for (const src of report.sources) {
+      const mark = src.freshest ? c.green('✓') : c.yellow('!');
+      line(`  ${mark} ${src.role.padEnd(13)} ${src.note}${src.lastCommit ? c.dim(` · último commit ${src.lastCommit.date.slice(0, 16).replace('T', ' ')}`) : ''}`);
+    }
+    line();
+  }
+
   line(c.bold('MERGE SIMULADO'));
   for (const t of report.targets) {
     const name = t.target.padEnd(10);
