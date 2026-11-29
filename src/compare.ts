@@ -50,7 +50,12 @@ export function actionItems(r: ComparableReport): Array<CompareItem & { rule?: s
 }
 
 export function compareReports(before: ComparableReport, now: ComparableReport): RunComparison {
-  const a = actionItems(before);
+  return compareItems(actionItems(before), now, { at: before.generatedAt, head: before.head.sha, verdict: before.verdict.level });
+}
+
+/** Compara os itens de uma análise anterior (do relatório ou do bloco oculto do comentário) com a atual. */
+export function compareItems(a: Array<CompareItem & { rule?: string }>, now: ComparableReport, meta: { at: string; head: string; verdict: 'ok' | 'warn' | 'block' }): RunComparison {
+  const before = { generatedAt: meta.at, head: { sha: meta.head }, verdict: { level: meta.verdict } };
   const b = actionItems(now);
   const nowKeys = new Set(b.map((x) => x.key));
   const beforeKeys = new Set(a.map((x) => x.key));
@@ -84,6 +89,42 @@ export function compareReports(before: ComparableReport, now: ComparableReport):
     remaining,
     added,
   };
+}
+
+// ───────────────────── bloco oculto no comentário do PR (sem banco, sem servidor) ─────────────────────
+
+const IDS_RE = /<!--\s*safemerge:ids\s+([\s\S]*?)\s*-->/;
+
+/** Bloco oculto com os itens desta análise, para a próxima comparar pelo id. */
+export function idsBlock(r: ComparableReport): string {
+  const items = actionItems(r).map((x) => ({ k: x.key, t: x.title, f: x.file, l: x.level, c: x.kind, r: x.rule }));
+  return `<!-- safemerge:ids ${JSON.stringify({ v: 1, at: r.generatedAt, head: r.head.sha, verdict: r.verdict.level, items }).replace(/--/g, '\\u002d\\u002d')} -->`;
+}
+
+/** Lê o bloco oculto de um comentário anterior (null se não houver ou estiver ilegível). */
+export function parseIdsBlock(text: string): { at: string; head: string; verdict: 'ok' | 'warn' | 'block'; items: Array<CompareItem & { rule?: string }> } | null {
+  const m = IDS_RE.exec(text);
+  if (!m) return null;
+  try {
+    const d = JSON.parse(m[1]!) as { v: number; at: string; head: string; verdict: 'ok' | 'warn' | 'block'; items: Array<{ k: string; t: string; f: string | null; l: 'block' | 'warn'; c: CompareItem['kind']; r?: string }> };
+    if (d.v !== 1) return null;
+    return { at: d.at, head: d.head, verdict: d.verdict, items: d.items.map((x) => ({ key: x.k, title: x.t, file: x.f, level: x.l, kind: x.c, ...(x.r ? { rule: x.r } : {}) })) };
+  } catch {
+    return null;
+  }
+}
+
+/** --compare-with: aceita um report.json anterior ou o texto de um comentário com o bloco oculto. */
+export function compareWith(text: string, now: ComparableReport): RunComparison | { error: string } {
+  const block = parseIdsBlock(text);
+  if (block) return compareItems(block.items, now, block);
+  try {
+    const prev = JSON.parse(text) as ComparableReport & { schema?: number };
+    if (prev.schema !== 2) return { error: 'o arquivo não é um relatório do safemerge (schema 2) nem tem o bloco <!-- safemerge:ids -->' };
+    return compareReports(prev, now);
+  } catch {
+    return { error: 'o arquivo não é JSON nem tem o bloco <!-- safemerge:ids --> de um comentário do safemerge' };
+  }
 }
 
 function strip(x: CompareItem & { rule?: string }): CompareItem {

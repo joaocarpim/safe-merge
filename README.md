@@ -321,7 +321,8 @@ limite de 20 s). Bloqueia só com **não mergear**; se o safemerge falhar, o pus
 
 ### 5. GitHub Actions
 
-Em cada PR: marca achados e conflitos **na linha do diff** (anotações do Actions), mostra o relatório no
+Em cada PR: marca achados e conflitos **na linha do diff** (anotações do Actions), diz o que foi **corrigido, é novo
+ou continua** desde a análise anterior (lendo o comentário anterior, só leitura), mostra o relatório no
 **resumo do job** e falha o job conforme `fail-on`. Só leitura: precisa apenas de `contents: read` e
 `pull-requests: read`; nunca comenta, aprova, mergeia nem escreve no repositório.
 

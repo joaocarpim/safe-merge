@@ -165,6 +165,22 @@ motivo). Os descartados aparecem no terminal, no Markdown, no HTML, na extensão
 com a justificativa): nada some em silêncio. Achados de ferramentas externas (semgrep, gitleaks) passam sem
 mudança. Dentro do mesmo nível, a ordem é gravidade e depois confiança.
 
+## 6i. Corrigidos, novos e continuam (desde a análise anterior)
+
+Cada achado tem id estável (`SM-xxxxxxxx`, da regra, do arquivo e da evidência). A comparação com a análise
+anterior diz o que foi **corrigido**, o que é **novo** e o que **continua**; se o id mudou mas a mesma regra
+continua no mesmo arquivo (a linha mudou de texto), conta como "continua". Fontes da análise anterior, sem banco
+e sem servidor:
+
+- a última análise salva da mesma branch e destino (`.safemerge/runs`, com `--save`);
+- `--compare-with report.json`;
+- `--compare-with comentario.md`: o texto do comentário anterior do PR, que traz o bloco oculto
+  `<!-- safemerge:ids … -->` gerado por `--format pr-comment`.
+
+A Action lê o comentário anterior do PR só com GET, e põe o novo comentário no resumo do job e na saída
+`comment-file`. O safemerge não publica o comentário nem resolve as conversas de revisão: ele lista os corrigidos
+para quem for fazer isso.
+
 ## Nível dos achados
 
 Bloqueia só o que tem arquivo, linha, evidência e gravidade/confiança acima de `security.blockSeverity`/

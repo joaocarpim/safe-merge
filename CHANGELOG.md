@@ -11,6 +11,11 @@ nunca altera o repositório nem o remoto.
   caminho, código sem teste que nenhum teste importa, JWT, senha fixa, HTML sem sanitizar): `confirmado` (sobe a
   confiança), `não confirmado` (vira observação, com o motivo) ou `não se aplica` (vai para "descartados na
   confirmação", com o motivo, em todas as saídas e como suppression no SARIF). Ordenação por gravidade e confiança.
+- **Corrigidos, novos e continuam desde a análise anterior do PR**, pelo id estável de cada achado:
+  `--compare-with <report.json | comentário anterior>` e `--format pr-comment` (comentário pronto, com um bloco
+  oculto `<!-- safemerge:ids … -->` que a próxima análise lê; sem banco, sem servidor). A Action lê o comentário
+  anterior só com GET e coloca o novo no resumo do job e na saída `comment-file`; o safemerge não publica nada
+  e não resolve conversas do PR (quem quiser publicar usa um passo próprio). `--save` grava `report.pr-comment.md`.
 
 ## 0.5.0
 

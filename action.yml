@@ -1,5 +1,5 @@
 name: safemerge
-description: Diz se o PR pode ser mergeado antes do merge (conflitos, outros PRs, testes no merge, segurança do que o PR introduz) e comenta no PR.
+description: Diz se o PR pode ser mergeado antes do merge (conflitos, outros PRs, testes no merge, segurança do que o PR introduz). Só lê; nunca escreve no repositório nem no PR.
 author: Joao
 branding:
   icon: shield
@@ -18,8 +18,12 @@ inputs:
     description: block, warn ou never. Nível do veredito que faz o job falhar.
     required: false
     default: block
+  compare-with:
+    description: Caminho de uma análise anterior (report.json ou texto de comentário com o bloco safemerge:ids). Vazio = procura o último comentário do safemerge no PR (só leitura).
+    required: false
+    default: ''
   github-token:
-    description: Token só de leitura, para o gh listar os PRs abertos (número, autor, título).
+    description: Token só de leitura, para o gh listar os PRs abertos e ler os comentários do PR.
     required: false
     default: ${{ github.token }}
 
@@ -27,6 +31,9 @@ outputs:
   level:
     description: Veredito (ok, warn, block).
     value: ${{ steps.analyze.outputs.level }}
+  comment-file:
+    description: Arquivo com o comentário pronto para o PR (corrigidos/novos/continuam e o bloco oculto de ids). O safemerge não publica; use num passo próprio se quiser.
+    value: ${{ steps.analyze.outputs.comment-file }}
 
 runs:
   using: composite
@@ -35,6 +42,19 @@ runs:
       shell: bash
       working-directory: ${{ github.action_path }}
       run: npm ci --no-audit --no-fund && npm run build
+
+    - name: Ler o comentário anterior do safemerge no PR (só leitura)
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        SM_PR: ${{ github.event.pull_request.number }}
+        SM_COMPARE: ${{ inputs.compare-with }}
+      run: |
+        : > "$RUNNER_TEMP/safemerge-prev.md"
+        if [ -n "$SM_COMPARE" ]; then cp "$SM_COMPARE" "$RUNNER_TEMP/safemerge-prev.md"; exit 0; fi
+        if [ -z "$SM_PR" ]; then exit 0; fi
+        # GET apenas: lê os comentários e guarda o último que tenha o bloco safemerge:ids
+        gh api "repos/$GITHUB_REPOSITORY/issues/$SM_PR/comments" --paginate --jq '[.[] | select(.body | contains("safemerge:ids"))] | last | .body // empty' > "$RUNNER_TEMP/safemerge-prev.md" 2>/dev/null || : > "$RUNNER_TEMP/safemerge-prev.md"
 
     - name: Analisar
       id: analyze
@@ -54,6 +74,7 @@ runs:
         if [ -n "$SM_BASE" ]; then args+=(--base "$SM_BASE"); fi
         if [ -n "$SM_TEST" ]; then args+=(--test-cmd "$SM_TEST"); fi
         if [ -n "$SM_BUILD" ]; then args+=(--build-cmd "$SM_BUILD"); fi
+        if [ -s "$RUNNER_TEMP/safemerge-prev.md" ]; then args+=(--compare-with "$RUNNER_TEMP/safemerge-prev.md"); fi
         node "$SM_CLI" "${args[@]}" --save
         code=$?
         if [ $code -eq 2 ]; then echo "::error::safemerge não conseguiu analisar (veja o log acima)"; exit 2; fi
@@ -62,7 +83,10 @@ runs:
         echo "level=$level" >> "$GITHUB_OUTPUT"
         # anotações inline no diff do PR (achados e blocos em conflito)
         node "$SM_CLI" render --report "$run_dir/report.json" --format github
-        cat "$RUNNER_TEMP/safemerge.md" >> "$GITHUB_STEP_SUMMARY"
+        # comentário pronto (não publicado): resumo corrigidos/novos/continuam + relatório + bloco oculto de ids
+        node "$SM_CLI" render --report "$run_dir/report.json" --format pr-comment > "$RUNNER_TEMP/safemerge-comment.md"
+        echo "comment-file=$RUNNER_TEMP/safemerge-comment.md" >> "$GITHUB_OUTPUT"
+        cat "$RUNNER_TEMP/safemerge-comment.md" >> "$GITHUB_STEP_SUMMARY"
 
     - name: Aplicar o veredito
       shell: bash

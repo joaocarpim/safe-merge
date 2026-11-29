@@ -47,6 +47,7 @@ safemerge --test-cmd "npm test"             # testes no resultado do merge (conf
 safemerge --test-cmd auto                   # usa o comando de testes detectado no projeto
 safemerge --body-file descricao.md          # confere a descrição do PR antes de abrir
 safemerge --format markdown --out pr.md     # para colar no PR
+safemerge --compare-with comentario.md --format pr-comment --out novo.md  # corrigidos/novos/continuam
 safemerge --save                            # guarda tudo em .safemerge/runs/<data>/
 safemerge --fail-on warn                    # CI: sai com 1 também nos avisos
 ```
@@ -66,7 +67,8 @@ safemerge --fail-on warn                    # CI: sai com 1 também nos avisos
 | `--build-cmd <cmd>` | build antes dos testes |
 | `--isolation auto\|docker\|none` | isolamento dos testes (Docker sem rede, se houver) |
 | `--no-security` | pula segurança e deploy |
-| `--format text\|markdown\|json\|html\|sarif\|github\|prompt` | formato da saída |
+| `--format text\|markdown\|json\|html\|sarif\|github\|prompt\|pr-comment` | formato da saída (`pr-comment`: comentário pronto para o PR com corrigidos/novos/continuam e o bloco oculto de ids; o safemerge não publica) |
+| `--compare-with <arquivo>` | compara com uma análise anterior: `report.json` ou o texto do comentário anterior do PR (bloco `safemerge:ids`); sem isso, usa a última análise salva em `.safemerge/runs` |
 | `--out <arquivo>` | grava a saída num arquivo |
 | `--sarif <arquivo>` | grava também SARIF 2.1.0 |
 | `--save` | grava eventos e relatórios (txt, md, html, json, sarif, pedido para IA) em `.safemerge/runs/<id>/` |

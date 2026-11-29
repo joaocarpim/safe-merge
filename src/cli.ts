@@ -39,12 +39,14 @@ Opções de analyze:
   --prs-file <json>    Usa PRs deste arquivo (mesmo formato do "gh pr list --json") em vez do gh
   --body <texto>       Descrição do PR (quando não há PR aberto ou sem gh); confere deploy, seções…
   --body-file <arq>    Igual a --body, lendo de um arquivo
+  --compare-with <arq> Compara com uma análise anterior: report.json ou o comentário do PR (bloco safemerge:ids)
   --test-cmd <cmd>     Roda este comando de testes no resultado do merge ("auto": o detectado no projeto)
   --build-cmd <cmd>    Roda este build antes dos testes no resultado do merge
   --isolation <modo>   auto (padrão: Docker sem rede se houver), docker (exige) ou none
   --no-security        Pula a fase de segurança e deploy
-  --format <formato>   text (padrão), markdown, json, html, sarif, github (anotações do Actions)
-                       ou prompt (pedido pronto para colar num assistente de IA)
+  --format <formato>   text (padrão), markdown, json, html, sarif, github (anotações do Actions),
+                       prompt (pedido pronto para uma IA) ou pr-comment (comentário pronto para o PR,
+                       com "corrigidos/novos/continuam" e o bloco oculto de ids; o safemerge não publica)
   --out <arquivo>      Grava a saída no arquivo em vez de imprimir
   --sarif <arquivo>    Grava também achados e conflitos em SARIF 2.1.0
   --save               Grava eventos e relatórios em .safemerge/runs/<id>/
@@ -100,6 +102,7 @@ async function runAnalyze(argv: string[]): Promise<number> {
         'prs-file': { type: 'string' },
         body: { type: 'string' },
         'body-file': { type: 'string' },
+        'compare-with': { type: 'string' },
         'test-cmd': { type: 'string' },
         'build-cmd': { type: 'string' },
         isolation: { type: 'string' },
@@ -180,14 +183,23 @@ async function runAnalyze(argv: string[]): Promise<number> {
   {
     // a análise anterior da mesma branch e destino (só leitura de .safemerge/runs): resolvidos, que continuam e novos
     const { compareReports, previousReport } = await import('./compare.js');
-    const prev = previousReport(root, report.head.name, report.primary, runDir ? runDir.split(/[\\/]/).pop() : undefined);
-    if (prev) report.previous = compareReports(prev, report);
+    const { compareWith } = await import('./compare.js');
+    if (values['compare-with']) {
+      // relatório anterior (report.json) ou o texto de um comentário do PR com o bloco <!-- safemerge:ids -->
+      const c = compareWith(readFileSync(values['compare-with'], 'utf8'), report);
+      if ('error' in c) throw new UsageError(`--compare-with: ${c.error}`);
+      report.previous = c;
+    } else {
+      const prev = previousReport(root, report.head.name, report.primary, runDir ? runDir.split(/[\\/]/).pop() : undefined);
+      if (prev) report.previous = compareReports(prev, report);
+    }
   }
 
   if (values.save) {
     mkdirSync(runDir, { recursive: true });
     writeFileSync(join(runDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
     writeFileSync(join(runDir, 'report.md'), renderMarkdown(report));
+    writeFileSync(join(runDir, 'report.pr-comment.md'), await renderReport(report, 'pr-comment'));
     writeFileSync(join(runDir, 'report.sarif'), renderSarif(report, VERSION));
     // página autônoma do relatório (sem rede, sem script)
     const { renderHtml } = await import('./render/html.js');
@@ -328,10 +340,14 @@ async function runInstallHook(argv: string[]): Promise<number> {
   }
 }
 
-const RENDER_FORMATS = ['text', 'markdown', 'json', 'html', 'sarif', 'github', 'prompt'] as const;
+const RENDER_FORMATS = ['text', 'markdown', 'json', 'html', 'sarif', 'github', 'prompt', 'pr-comment'] as const;
 
 /** Formata um relatório já salvo, sem refazer a análise. */
 export async function renderReport(report: AnalysisReport, format: string, color = false): Promise<string> {
+  if (format === 'pr-comment') {
+    const { renderPrComment } = await import('./render/pr-comment.js');
+    return renderPrComment(report);
+  }
   if (format === 'json') return `${JSON.stringify(report, null, 2)}\n`;
   if (format === 'markdown') return renderMarkdown(report);
   if (format === 'sarif') return renderSarif(report, VERSION);

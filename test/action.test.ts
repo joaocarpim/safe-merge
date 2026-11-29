@@ -51,7 +51,7 @@ describe('GitHub Action', () => {
 
   it('a action nunca escreve no remoto (sem push, commit, comentário, review, merge ou API de escrita)', () => {
     const action = readFileSync(join(root, 'action.yml'), 'utf8');
-    for (const forbidden of [/git\s+push/, /git\s+commit/, /gh\s+pr\s+(comment|review|merge|close|edit|create)/, /gh\s+(issue|release)\s+(create|comment|edit)/, /gh\s+api\b/, /-X\s*(POST|PATCH|PUT|DELETE)/i, /:\s*write\b/]) {
+    for (const forbidden of [/git\s+push/, /git\s+commit/, /gh\s+pr\s+(comment|review|merge|close|edit|create)/, /gh\s+(issue|release|label)\s+(create|comment|edit|delete)/, /gh\s+api\b[^\n]*(-X|--method)\s*(POST|PATCH|PUT|DELETE)/i, /gh\s+api\b[^\n]*\s(-f|-F|--field|--raw-field|--input)\s/, /-X\s*(POST|PATCH|PUT|DELETE)/i, /:\s*write\b/, /graphql/i]) {
       assert.doesNotMatch(action, forbidden, String(forbidden));
     }
   });
@@ -60,7 +60,7 @@ describe('GitHub Action', () => {
     const yaml = readFileSync(join(root, 'action.yml'), 'utf8');
     const cli = readFileSync(join(root, 'src/cli.ts'), 'utf8');
     for (const m of yaml.matchAll(/(?<![\w-])--([a-z][a-z-]+)/g)) {
-      if (['quiet', 'no-audit', 'no-fund', 'body-file', 'edit-last'].includes(m[1]!)) continue; // git, npm e gh
+      if (['quiet', 'no-audit', 'no-fund', 'body-file', 'edit-last', 'paginate', 'jq'].includes(m[1]!)) continue; // git, npm e gh (leitura)
       assert.ok(cli.includes(`'${m[1]}'`) || cli.includes(`${m[1]}:`), `--${m[1]} não existe na CLI`);
     }
   });
