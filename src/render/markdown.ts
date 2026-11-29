@@ -181,6 +181,14 @@ export function renderMarkdown(report: AnalysisReport): string {
     line();
   }
 
+  if (report.discarded?.length) {
+    line(`### Descartados na confirmação (${report.discarded.length})`);
+    line();
+    line('_O código em volta mostrou que o achado não se aplica. Ficam aqui, com o motivo, em vez de sumir._');
+    line();
+    for (const f of report.discarded) line(`- ${escHtml(f.title)}${f.file ? ` (\`${f.file}${f.line ? `:${f.line}` : ''}\`)` : ''}: ${f.verificacao?.motivo ?? ''}`);
+    line();
+  }
   const posture = report.findings.filter((f) => f.category === 'posture');
   if (posture.length) {
     const order = { crítica: 0, alta: 1, média: 2, baixa: 3 } as const;

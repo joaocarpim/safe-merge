@@ -142,6 +142,29 @@ commits. A cobertura diz qual dos dois foi lido.
 | Seção obrigatória do time faltando (`process.requiredSections`, ex.: `^#+\s*como testar`) | aviso |
 | PR grande (`process.maxFiles`/`process.maxLines`, padrão 40 arquivos ou 1000 linhas) | observação |
 
+## 6h. Confirmação de cada achado heurístico
+
+Antes de entrar no relatório, cada achado de regra heurística do safemerge (categorias `sast`, `risk`, `auth`,
+`coverage-gap`) passa por uma confirmação específica no código em volta. Sem parser (zero dependências), a
+estrutura vem da indentação (Python) e das chaves (JS/TS).
+
+| Regra | Confirma quando | Descarta quando |
+| --- | --- | --- |
+| N+1 (consulta em laço) | a consulta está no corpo do laço | o laço termina antes da consulta |
+| HTTP sem timeout | não há timeout na chamada nem padrão no arquivo | há timeout nas linhas da chamada ou padrão (axios.create, HTTPAdapter…) |
+| Exceção descartada | o bloco do catch/except não faz nada | o bloco loga, relança ou retorna |
+| Rota sem autenticação | nenhum middleware no roteador, onde ele é montado, nem global antes | `router.use(auth)`, `@UseGuards`, `app.use('/x', auth, rotas)` ou auth global antes de montar |
+| Código sem teste | nenhum teste importa o módulo | um arquivo de teste importa o módulo |
+| JWT | verificação desligada explicitamente | (decode sem algoritmos: "não confirmado", vira observação) |
+| Senha fixa | valor literal em código de produção | arquivo de exemplo, fixture ou documentação |
+| HTML sem sanitizar | inserido sem sanitizar | DOMPurify/sanitize/escape perto dali |
+
+Resultado: **confirmado** (fica, com a confiança um nível acima; falta de teste continua observação), **não
+confirmado** (vira observação, com o motivo) ou **não se aplica** (vai para "descartados na confirmação", com o
+motivo). Os descartados aparecem no terminal, no Markdown, no HTML, na extensão e no SARIF (como `suppressions`
+com a justificativa): nada some em silêncio. Achados de ferramentas externas (semgrep, gitleaks) passam sem
+mudança. Dentro do mesmo nível, a ordem é gravidade e depois confiança.
+
 ## Nível dos achados
 
 Bloqueia só o que tem arquivo, linha, evidência e gravidade/confiança acima de `security.blockSeverity`/

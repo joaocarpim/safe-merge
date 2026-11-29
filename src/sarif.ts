@@ -93,7 +93,7 @@ export function renderSarif(report: AnalysisReport, version: string): string {
   const rules = new Map<string, { id: string; name: string; shortDescription: { text: string } }>();
   const results: unknown[] = [];
 
-  for (const f of report.findings) {
+  for (const f of [...report.findings, ...(report.discarded ?? [])]) {
     const ruleId = `${f.category}/${f.rule}`;
     if (!rules.has(ruleId)) rules.set(ruleId, { id: ruleId, name: ruleId, shortDescription: { text: f.title } });
     results.push({
@@ -113,7 +113,8 @@ export function renderSarif(report: AnalysisReport, version: string): string {
           }
         : {}),
       partialFingerprints: { safemergeId: f.id },
-      properties: { id: f.id, severity: f.severity, confidence: f.confidence, source: f.source },
+      ...(f.verificacao?.status === 'não se aplica' ? { suppressions: [{ kind: 'external', justification: `descartado na confirmação: ${f.verificacao.motivo}` }] } : {}),
+      properties: { id: f.id, severity: f.severity, confidence: f.confidence, source: f.source, ...(f.verificacao ? { verificacao: f.verificacao } : {}) },
     });
   }
 

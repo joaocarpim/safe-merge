@@ -180,7 +180,14 @@ export function renderText(report: AnalysisReport, opts: TextOptions): string {
       line(`      ${f.message}`);
       if (f.evidence) line(c.dim(`      evidência: ${f.evidence}`));
       if (f.fix) line(c.green(`      como corrigir sem perder a função: ${f.fix}`));
+      if (f.verificacao) line(c.dim(`      confirmação: ${f.verificacao.status} · ${f.verificacao.motivo}`));
     }
+    line();
+  }
+  const discarded = report.discarded ?? [];
+  if (discarded.length > 0) {
+    line(c.bold(`DESCARTADOS NA CONFIRMAÇÃO (${discarded.length}) · o código em volta mostrou que não se aplica`));
+    for (const f of discarded) line(`  ${c.dim('○')} ${f.title}${f.file ? c.dim(` (${f.file}${f.line ? `:${f.line}` : ''})`) : ''}${c.dim(` · ${f.verificacao?.motivo ?? ''}`)}`);
     line();
   }
   const posture = report.findings.filter((f) => f.category === 'posture');

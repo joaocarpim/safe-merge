@@ -95,6 +95,7 @@ export function renderPrompt(report: AnalysisReport, opts: PromptOptions = {}): 
         line('```');
       }
       if (f.fix) line(`Correção sugerida (mantendo a função do trecho): ${f.fix}`);
+      if (f.verificacao) line(`Confirmação no código: ${f.verificacao.status} (${f.verificacao.motivo})`);
     }
     line();
   }

@@ -1,6 +1,6 @@
 # Comandos do safemerge
 
-Referência de todos os comandos da CLI, dos scripts npm e da extensão do VS Code (versão 0.5.0).
+Referência de todos os comandos da CLI, dos scripts npm e da extensão do VS Code (versão 0.6.0).
 Todos os comandos da CLI abaixo são conferidos de ponta a ponta por `npm run smoke` (47 verificações:
 código de saída e trecho esperado da saída, nos repositórios de demonstração).
 

@@ -68,6 +68,7 @@ O safemerge responde, **antes** do merge e **sem alterar nada** no seu repositó
 | 🤖 **IA que propõe e é conferida** | gera o pedido para o seu assistente de IA e verifica a resposta e a resolução proposta antes de você aplicar |
 | 🗺️ **Plano para mergear** | o que fazer, em ordem, para a branch poder entrar: atualizar, resolver o conflito, corrigir o teste, cada passo com arquivo, linha, evidência e comando |
 | 🔢 **Ordem de merge do time** | todas as branches abertas em sequência: stacks respeitadas, quem pode entrar já e quem resolve cada conflito (em paralelo, com cache) |
+| ✅ **Cada achado confirmado no código** | antes de mostrar, o safemerge confere no código em volta (a consulta está mesmo no laço? há auth onde a rota é montada?); o que não se aplica vai para "descartados na confirmação", com o motivo |
 | 🎯 **Sempre contra o remoto atualizado** | compara com `origin/develop` atualizado na hora, diz de onde veio cada lado e se a sua develop local está atrás ou à frente |
 | 🔁 **Segunda análise mostra o progresso** | resolveu 5 de 10? A análise seguinte diz quais 5 foram resolvidos, quais continuam e se apareceu algo novo |
 | ☁️ **Remoto × local** | o que ainda não subiu, o que chegou no remoto, branch divergente (e se o push conflitaria), PR já mergeado com commits novos (`safemerge sync`) |
@@ -211,7 +212,7 @@ a IA que você usa) e um som para cada reação.
    Também está no [Marketplace](https://marketplace.visualstudio.com/items?itemName=JooVitorAparecidoCarpimdeSouza.safemerge).
 2. Abra a pasta de um repositório git, clique no **escudo** na barra lateral e em **Analisar branch**.
 
-Sem acesso ao Marketplace? Baixe o `safemerge-0.5.0.vsix` na página de [Releases](https://github.com/joaocarpim/safe-merge/releases) e use **Extensões** → `⋯` → **Instalar do VSIX…**.
+Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Releases](https://github.com/joaocarpim/safe-merge/releases) e use **Extensões** → `⋯` → **Instalar do VSIX…**.
 
 | **Visão geral:** veredito, fases, destinos, arquivos, PRs e branches | **Plano para mergear:** checklist com o botão de cada passo |
 | --- | --- |
@@ -346,7 +347,7 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
-      - uses: joaocarpim/safe-merge@v0.5.0
+      - uses: joaocarpim/safe-merge@v0.6.0
         with:
           test-command: npm test
           fail-on: block

@@ -26,6 +26,8 @@ export interface Finding {
   source: string;
   /** Como corrigir sem perder a função do trecho (quando a regra sabe). */
   fix?: string;
+  /** Confirmação no código em volta (só regras heurísticas do safemerge). */
+  verificacao?: Verificacao;
   /** Urgência explícita (recomendações do projeto, que ficam fora do veredito com severidade info). */
   urgency?: 'crítica' | 'alta' | 'média' | 'baixa';
   /** Calculado pelo núcleo a partir da configuração; os renderizadores só leem. */
@@ -33,6 +35,12 @@ export interface Finding {
 }
 
 export type FindingDraft = Omit<Finding, 'id' | 'level'>;
+
+/** Resultado da confirmação de um achado heurístico no código em volta (ver confirm.ts). */
+export interface Verificacao {
+  status: 'confirmado' | 'não confirmado' | 'não se aplica';
+  motivo: string;
+}
 
 /** `partial`: rodou com regras internas no lugar da ferramenta especializada (cobertura menor). */
 export type CoverageStatus = 'ran' | 'partial' | 'skipped' | 'missing-tool' | 'error';
@@ -73,6 +81,8 @@ export function hasEvidence(f: Pick<Finding, 'file' | 'line' | 'evidence'>): boo
 
 export function findingLevel(f: FindingDraft, policy: BlockPolicy): FindingLevel {
   if (f.severity === 'info') return 'info';
+  // não confirmado no código em volta: fica como observação, com o motivo
+  if (f.verificacao?.status === 'não confirmado') return 'info';
   const strong = SEVERITY_RANK[f.severity] >= SEVERITY_RANK[policy.blockSeverity] && CONFIDENCE_RANK[f.confidence] >= CONFIDENCE_RANK[policy.blockConfidence];
   if (strong && hasEvidence(f)) return 'block';
   // baixa confiança = heurística que erra: observação, não aviso (só aviso se a gravidade for alta)
@@ -95,7 +105,7 @@ export function finalizeFindings(drafts: FindingDraft[], policy: BlockPolicy): F
   }
   const levelRank = { block: 0, warn: 1, info: 2 } as const;
   return [...seen.values()].sort(
-    (a, b) => levelRank[a.level] - levelRank[b.level] || SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.id.localeCompare(b.id),
+    (a, b) => levelRank[a.level] - levelRank[b.level] || SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || CONFIDENCE_RANK[b.confidence] - CONFIDENCE_RANK[a.confidence] || a.id.localeCompare(b.id),
   );
 }
 

@@ -147,7 +147,7 @@ function findingItem(f: Finding): string {
     `<div class="item finding" id="${esc(f.id)}"><span class="sev ${lvl}"></span><div>` +
     `<div class="head"><b>${esc(f.title)}</b>${tag(lvl, tagText)}${tag('none', CATEGORY[f.category] ?? f.category)}</div>` +
     `<div class="meta"><span class="mono">${esc(f.id)}</span>${where ? `<span class="mono">${esc(where)}</span>` : ''}<span>gravidade ${esc(severityLabel(f.severity))}</span><span>confiança ${esc(confidenceLabel(f.confidence))}</span><span>${esc(f.source)}</span></div>` +
-    `<p>${esc(f.message)}</p>${f.evidence ? `<div class="ev"><pre>${esc(f.evidence)}</pre></div>` : ''}${f.fix ? `<p><b>Como corrigir sem perder a função:</b> ${esc(f.fix)}</p>` : ''}</div></div>`
+    `<p>${esc(f.message)}</p>${f.evidence ? `<div class="ev"><pre>${esc(f.evidence)}</pre></div>` : ''}${f.fix ? `<p><b>Como corrigir sem perder a função:</b> ${esc(f.fix)}</p>` : ''}${f.verificacao ? `<p class="meta">confirmação: ${esc(f.verificacao.status)} · ${esc(f.verificacao.motivo)}</p>` : ''}</div></div>`
   );
 }
 
@@ -277,6 +277,10 @@ export function renderHtml(report: AnalysisReport): string {
     const i = report.findings.length - b - w;
     const summary = [b ? `${b} bloqueia` : '', w ? `${w} ${w === 1 ? 'aviso' : 'avisos'}` : '', i ? `${i} ${i === 1 ? 'observação' : 'observações'}` : ''].filter(Boolean).join(' · ');
     add(step(b ? 'block' : w ? 'warn' : 'info', 'Segurança e deploy', summary, report.findings.map(findingItem).join('')));
+  }
+
+  if (report.discarded?.length) {
+    add(step('info', 'Descartados na confirmação', `${report.discarded.length} achado(s): o código em volta mostrou que não se aplica`, report.discarded.map(findingItem).join('')));
   }
 
   // cobertura
