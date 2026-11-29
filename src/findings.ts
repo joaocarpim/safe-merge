@@ -28,6 +28,8 @@ export interface Finding {
   fix?: string;
   /** Confirmação no código em volta (só regras heurísticas do safemerge). */
   verificacao?: Verificacao;
+  /** Aceite do time que casou com este achado (aceito: fora do veredito; vencido: volta a contar). */
+  aceite?: import('./accept.js').Aceite;
   /** Urgência explícita (recomendações do projeto, que ficam fora do veredito com severidade info). */
   urgency?: 'crítica' | 'alta' | 'média' | 'baixa';
   /** Calculado pelo núcleo a partir da configuração; os renderizadores só leem. */

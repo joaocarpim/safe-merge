@@ -75,6 +75,7 @@ O safemerge responde, **antes** do merge e **sem alterar nada** no seu repositó
 | 🛡️ **Segurança com urgência** | regras internas para injeção, desserialização, `eval`, hash fraco, segredo fixo, JWT, CORS, XSS, cada uma com **como corrigir sem perder a função**; e recomendações para o projeto inteiro, por urgência |
 | 🧱 **Front e back juntos** | numa pasta com vários repositórios, analisa todos ao mesmo tempo e avisa quando o back muda uma rota que o front usa |
 | 📝 **Processo do PR** | migração sem passo de deploy na descrição, commits `fixup!`/WIP, PR grande, seções obrigatórias do time |
+| 🤝 **Aceitos pelo time** | achado que o time decidiu conviver, com motivo e prazo: sai do veredito, continua visível e volta a contar quando o prazo vence (segredo e conflito nunca) |
 | 🧩 **Onde você estiver** | terminal, extensão do VS Code, hook pre-push, GitHub Actions (com anotações no diff do PR), SARIF, Markdown, HTML |
 
 ## Medido

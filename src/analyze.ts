@@ -22,6 +22,7 @@ import { findOverlaps, type OverlapEntry } from './overlap.js';
 import { compileRegexes } from './config.js';
 import { detectTestCommand } from './testcmd.js';
 import { buildPlan, type PlanStep } from './plan.js';
+import { applyAccepted, loadAcceptRules } from './accept.js';
 import { confirmDrafts } from './confirm.js';
 import { semanticCheck, type SemanticResult } from './semantic.js';
 import { SECURITY_CHECKS, type Check, type CheckContext, type CheckOutput } from './checks/index.js';
@@ -99,6 +100,8 @@ export interface AnalysisReport {
   divergence: Divergence[];
   /** Achados heurísticos descartados na confirmação no código em volta, com o motivo (nunca escondidos). */
   discarded: Finding[];
+  /** Achados aceitos pelo time (motivo e prazo em `aceite`): fora do veredito, nunca escondidos. */
+  accepted: Finding[];
   /** De onde veio cada lado da comparação: remoto ou local, quando foi atualizado, e se é o mais atualizado. */
   sources: RefSource[];
   /** Comparação com a análise anterior da mesma branch e destino (preenchida pela CLI, se houver). */
@@ -127,12 +130,14 @@ export interface ReportSummary {
   findings: { block: number; warn: number; info: number };
   /** Achados heurísticos descartados na confirmação (aparecem na lista "descartados"). */
   discarded: number;
+  /** Achados aceitos pelo time (aparecem na lista "aceitos pelo time"). */
+  accepted: number;
   /** Motivos do veredito por nível (conflitos, testes, achados, avisos de branch): o que o leitor vê na lista. */
   reasons: { block: number; warn: number; info: number };
   coverage: { total: number; ran: number; partial: number; skipped: number; missing: number; error: number };
 }
 
-export function summarize(r: Pick<AnalysisReport, 'primary' | 'targets' | 'overlaps' | 'semantic' | 'findings' | 'coverage'> & Partial<Pick<AnalysisReport, 'discarded'>>): ReportSummary {
+export function summarize(r: Pick<AnalysisReport, 'primary' | 'targets' | 'overlaps' | 'semantic' | 'findings' | 'coverage'> & Partial<Pick<AnalysisReport, 'discarded' | 'accepted'>>): ReportSummary {
   const p = r.targets.find((t) => t.target === r.primary);
   const s = r.semantic[0];
   return {
@@ -150,6 +155,7 @@ export function summarize(r: Pick<AnalysisReport, 'primary' | 'targets' | 'overl
       info: r.findings.filter((f) => f.level === 'info').length,
     },
     discarded: r.discarded?.length ?? 0,
+    accepted: r.accepted?.length ?? 0,
     reasons: { block: 0, warn: 0, info: 0 },
     coverage: {
       total: r.coverage.length,
@@ -335,12 +341,14 @@ export function buildVerdict(report: VerdictInput, cfg: Config): Verdict {
   for (const f of report.findings ?? []) {
     if (f.level === 'info') continue;
     const where = f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '';
-    add(f.level, `[${f.id}] ${f.title}${where}`);
+    add(f.level, `[${f.id}] ${f.title}${where}${f.aceite?.vencido ? ` — aceite vencido em ${f.aceite.ate}` : ''}`);
   }
   const infos = (report.findings ?? []).filter((f) => f.level === 'info' && f.category !== 'posture').length;
   if (infos > 0) add('info', `${plural(infos, 'observação', 'observações')} de segurança e deploy sem gravidade para aviso; veja a seção de achados`);
   const discardedList = (report as { discarded?: Finding[] }).discarded ?? [];
   if (discardedList.length > 0) add('info', `${plural(discardedList.length, 'achado descartado', 'achados descartados')} na confirmação (o código em volta mostrou que não se aplica): veja "descartados na confirmação"`);
+  const acceptedList = (report as { accepted?: Finding[] }).accepted ?? [];
+  if (acceptedList.length > 0) add('info', `${plural(acceptedList.length, 'achado aceito', 'achados aceitos')} pelo time, fora do veredito até o prazo de cada aceite: veja "aceitos pelo time"`);
   const posture = (report.findings ?? []).filter((f) => f.category === 'posture');
   if (posture.length > 0) {
     const top = posture.filter((f) => f.urgency === 'crítica' || f.urgency === 'alta').length;
@@ -663,7 +671,10 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
 
   // confirmação de cada achado heurístico no código em volta (confirmado, não confirmado, não se aplica)
   const confirmed = confirmDrafts(drafts, { cwd, headRef: head.ref, cfg });
-  const findings = finalizeFindings(confirmed.kept, cfg.security);
+  // aceites do time: saem do veredito, mas aparecem em "aceitos pelo time" (vencido volta a contar)
+  const acceptance = applyAccepted(finalizeFindings(confirmed.kept, cfg.security), loadAcceptRules(cwd, cfg.aceitos), new Date(opts.now?.() ?? Date.now()).toISOString().slice(0, 10));
+  const findings = acceptance.kept;
+  const accepted = acceptance.accepted;
   const discarded = finalizeFindings(confirmed.discarded, cfg.security).map((f) => ({ ...f, level: 'info' as const }));
 
   const report: AnalysisReport = {
@@ -679,8 +690,9 @@ export function analyze(opts: AnalyzeOptions): AnalysisReport {
     semantic,
     findings,
     discarded,
+    accepted,
     coverage,
-    summary: summarize({ primary: primary.name, targets: merges, overlaps, semantic, findings, coverage, discarded }),
+    summary: summarize({ primary: primary.name, targets: merges, overlaps, semantic, findings, coverage, discarded, accepted }),
     inputs: {
       version: VERSION,
       headSha,

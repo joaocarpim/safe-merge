@@ -147,7 +147,7 @@ function findingItem(f: Finding): string {
     `<div class="item finding" id="${esc(f.id)}"><span class="sev ${lvl}"></span><div>` +
     `<div class="head"><b>${esc(f.title)}</b>${tag(lvl, tagText)}${tag('none', CATEGORY[f.category] ?? f.category)}</div>` +
     `<div class="meta"><span class="mono">${esc(f.id)}</span>${where ? `<span class="mono">${esc(where)}</span>` : ''}<span>gravidade ${esc(severityLabel(f.severity))}</span><span>confiança ${esc(confidenceLabel(f.confidence))}</span><span>${esc(f.source)}</span></div>` +
-    `<p>${esc(f.message)}</p>${f.evidence ? `<div class="ev"><pre>${esc(f.evidence)}</pre></div>` : ''}${f.fix ? `<p><b>Como corrigir sem perder a função:</b> ${esc(f.fix)}</p>` : ''}${f.verificacao ? `<p class="meta">confirmação: ${esc(f.verificacao.status)} · ${esc(f.verificacao.motivo)}</p>` : ''}</div></div>`
+    `<p>${esc(f.message)}</p>${f.evidence ? `<div class="ev"><pre>${esc(f.evidence)}</pre></div>` : ''}${f.fix ? `<p><b>Como corrigir sem perder a função:</b> ${esc(f.fix)}</p>` : ''}${f.aceite ? `<p class="meta">${f.aceite.vencido ? 'aceite vencido em' : 'aceito pelo time até'} ${esc(f.aceite.ate)} · ${esc(f.aceite.motivo)}${f.aceite.quem ? ` · ${esc(f.aceite.quem)}` : ''}</p>` : ''}${f.verificacao ? `<p class="meta">confirmação: ${esc(f.verificacao.status)} · ${esc(f.verificacao.motivo)}</p>` : ''}</div></div>`
   );
 }
 
@@ -279,6 +279,9 @@ export function renderHtml(report: AnalysisReport): string {
     add(step(b ? 'block' : w ? 'warn' : 'info', 'Segurança e deploy', summary, report.findings.map(findingItem).join('')));
   }
 
+  if (report.accepted?.length) {
+    add(step('info', 'Aceitos pelo time', `${report.accepted.length} achado(s) fora do veredito até o prazo de cada aceite`, report.accepted.map(findingItem).join('')));
+  }
   if (report.discarded?.length) {
     add(step('info', 'Descartados na confirmação', `${report.discarded.length} achado(s): o código em volta mostrou que não se aplica`, report.discarded.map(findingItem).join('')));
   }

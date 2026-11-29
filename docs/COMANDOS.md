@@ -28,6 +28,7 @@ OSV-Scanner, TruffleHog, Docker, strace, Mergiraf): sem elas, o relatório marca
 | `safemerge workspace [pasta]` | o mesmo que rodar na pasta raiz; `--all-branches` = todas as branches de cada repositório |
 | `safemerge contracts [pasta]` | rotas de API que uma branch do back cria/remove e o front usa |
 | `safemerge sync` | **remoto × local**: o que não subiu, o que o remoto tem de novo, branches divergentes (e se o push conflitaria), só locais, só no remoto, PR já mergeado com commits novos |
+| `safemerge aceitar SM-xxxx --motivo "…" --ate AAAA-MM-DD` | imprime o aceite do time para colar em `.safemerge/aceitos.json` (não escreve nada) |
 | `safemerge render --report r.json` | formata um relatório salvo, sem refazer a análise |
 | `safemerge verify-text --report r.json texto.md` | confere ids, commits, PRs, `arquivo:linha` e números escritos por uma IA |
 | `safemerge verify-resolution --target dev --file a.js=proposta.js` | testa uma proposta de resolução numa cópia temporária |
@@ -169,6 +170,25 @@ conflitam: aí o push seria recusado), **só local** (nunca enviada) e **só no 
 foi mergeado mas há commits locais novos (o push não leva a lugar nenhum) e se o que você tem conflita com o
 destino. Os comandos (`git push`, `git pull --rebase`…) são **sugestões para copiar**: o safemerge nunca
 envia nem altera nada.
+
+## `safemerge aceitar` (aceites do time)
+
+```bash
+safemerge aceitar SM-1a2b3c4d --motivo "cliente legado, troca no Q1" --ate 2027-01-31 --quem Joao
+safemerge aceitar --regra risk/http-without-timeout --caminho "src/legado/**" --motivo "…" --ate 2027-03-31
+```
+
+Imprime o aceite (JSON) para você colar na lista de `.safemerge/aceitos.json` (ou em `"aceitos"` de
+`.safemerge/config.json`) e fazer o commit: o safemerge não escreve arquivos. `motivo` e `ate` (último dia em que
+vale) são obrigatórios. Segredo e conflito de merge não podem ser aceitos: o comando confere o id na última
+análise salva e recusa com erro claro.
+
+```json
+[
+  { "id": "SM-1a2b3c4d", "motivo": "cliente legado, troca no Q1", "ate": "2027-01-31", "quem": "Joao" },
+  { "regra": "risk/http-without-timeout", "caminho": "src/legado/**", "motivo": "…", "ate": "2027-03-31" }
+]
+```
 
 ## Relatório salvo, IA e hook
 

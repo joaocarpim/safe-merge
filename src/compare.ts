@@ -25,6 +25,8 @@ export interface RunComparison {
   resolved: CompareItem[];
   remaining: CompareItem[];
   added: CompareItem[];
+  /** Estavam na análise anterior e agora foram aceitos pelo time (não contam como corrigidos). */
+  accepted?: CompareItem[];
 }
 
 /** O mínimo do relatório que a comparação lê (o AnalysisReport inteiro serve). */
@@ -37,6 +39,7 @@ export interface ComparableReport {
   semantic: Array<{ target: string; status: string; cause?: string }>;
   overlaps: Array<{ branch: string; wouldConflict: boolean; pr: { number: number } | null }>;
   findings: Array<{ id: string; category: string; rule: string; title: string; file: string | null; level: 'block' | 'warn' | 'info' }>;
+  accepted?: Array<{ id: string }>;
 }
 
 /** O que pede ação no relatório (observações e recomendações do projeto ficam de fora). */
@@ -64,6 +67,8 @@ export function compareItems(a: Array<CompareItem & { rule?: string }>, now: Com
   const sameSpot = (x: Item, list: Item[], used: Set<string>): Item | undefined =>
     x.rule ? list.find((y) => y.rule === x.rule && y.file === x.file && !used.has(y.key)) : undefined;
   const usedNow = new Set<string>();
+  const acceptedNow = new Set((now.accepted ?? []).map((f) => f.id));
+  const accepted: CompareItem[] = [];
   const resolved: CompareItem[] = [];
   const remaining: CompareItem[] = [];
   for (const x of a) {
@@ -76,7 +81,8 @@ export function compareItems(a: Array<CompareItem & { rule?: string }>, now: Com
     if (moved) {
       remaining.push(strip(moved));
       usedNow.add(moved.key);
-    } else resolved.push(strip(x));
+    } else if (acceptedNow.has(x.key)) accepted.push(strip(x));
+    else resolved.push(strip(x));
   }
   const added = b.filter((y) => !usedNow.has(y.key) && !beforeKeys.has(y.key)).map(strip);
   return {
@@ -88,6 +94,7 @@ export function compareItems(a: Array<CompareItem & { rule?: string }>, now: Com
     resolved,
     remaining,
     added,
+    ...(accepted.length ? { accepted } : {}),
   };
 }
 

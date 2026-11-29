@@ -95,8 +95,15 @@ export function renderPrompt(report: AnalysisReport, opts: PromptOptions = {}): 
         line('```');
       }
       if (f.fix) line(`Correção sugerida (mantendo a função do trecho): ${f.fix}`);
+      if (f.aceite?.vencido) line(`Aceite do time vencido em ${f.aceite.ate} (${f.aceite.motivo}): voltou a contar. Corrija ou peça ao time para renovar.`);
       if (f.verificacao) line(`Confirmação no código: ${f.verificacao.status} (${f.verificacao.motivo})`);
     }
+    line();
+  }
+
+  if (report.accepted?.length) {
+    line('## Aceitos pelo time (não mexa sem combinar)');
+    for (const f of report.accepted) line(`- [${f.id}] ${f.title}${findingWhere(f) ? ` — ${findingWhere(f)}` : ''}: ${f.aceite?.motivo ?? ''} (até ${f.aceite?.ate ?? '?'})`);
     line();
   }
 

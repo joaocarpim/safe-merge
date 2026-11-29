@@ -56,6 +56,8 @@ export interface Config {
     /** Expressões que identificam arquivos de migração. */
     paths: string[];
   };
+  /** Aceites do time (ver accept.ts); também podem ficar em .safemerge/aceitos.json. */
+  aceitos: unknown[];
   mergiraf: {
     /** Tenta o Mergiraf (se instalado) nos arquivos em conflito para separar conflito real de conflito só de linha. */
     enabled: boolean;
@@ -130,6 +132,7 @@ export const DEFAULT_CONFIG: Config = {
       '(^|/)db/migration/',
     ],
   },
+  aceitos: [],
   mergiraf: { enabled: true },
   process: { maxFiles: 40, maxLines: 1000, minDescription: 30, requiredSections: [] },
   domain: {

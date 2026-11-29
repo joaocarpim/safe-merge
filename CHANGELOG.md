@@ -16,6 +16,12 @@ nunca altera o repositório nem o remoto.
   oculto `<!-- safemerge:ids … -->` que a próxima análise lê; sem banco, sem servidor). A Action lê o comentário
   anterior só com GET e coloca o novo no resumo do job e na saída `comment-file`; o safemerge não publica nada
   e não resolve conversas do PR (quem quiser publicar usa um passo próprio). `--save` grava `report.pr-comment.md`.
+- **Aceitos pelo time**: `.safemerge/aceitos.json` (ou `aceitos` na configuração), por id ou por regra + glob de
+  caminho, com `motivo` e `ate` obrigatórios e `quem` opcional. O aceito sai do veredito e aparece em "aceitos
+  pelo time" em todas as saídas (SARIF: suppression `accepted`); vencido o prazo, volta a contar com "aceite vencido
+  em <data>". Segredo e conflito de merge não podem ser aceitos (erro claro). `safemerge aceitar SM-xxxx --motivo …
+  --ate …` só imprime o bloco para colar: o safemerge não escreve arquivos. Na comparação com a análise anterior, o
+  que foi aceito aparece como "aceito pelo time", não como "corrigido".
 
 ## 0.5.0
 

@@ -181,6 +181,19 @@ A Action lê o comentário anterior do PR só com GET, e põe o novo comentário
 `comment-file`. O safemerge não publica o comentário nem resolve as conversas de revisão: ele lista os corrigidos
 para quem for fazer isso.
 
+## 6j. Aceitos pelo time
+
+O time pode decidir conviver com um achado por um tempo: `.safemerge/aceitos.json` (ou `"aceitos"` na
+configuração), por **id** (`SM-xxxxxxxx`) ou por **regra + caminho** (glob: `src/legado/**`, `*.py`), com
+`motivo` e `ate` obrigatórios e `quem` opcional.
+
+- O achado aceito **não conta para o veredito**, mas aparece em "aceitos pelo time" (terminal, Markdown, HTML,
+  extensão, pedido para IA; no SARIF, como `suppressions` com `status: accepted` e a justificativa).
+- Vencido o prazo (`ate` é o último dia), **volta a contar**, com "aceite vencido em <data>" no motivo do veredito.
+- **Segredo e conflito de merge não podem ser aceitos**: a análise para com erro claro.
+- Aceite sem motivo ou sem prazo: erro claro, a análise não roda com regra incompleta.
+- `safemerge aceitar` só imprime o bloco para colar; quem grava e faz commit é o time.
+
 ## Nível dos achados
 
 Bloqueia só o que tem arquivo, linha, evidência e gravidade/confiança acima de `security.blockSeverity`/

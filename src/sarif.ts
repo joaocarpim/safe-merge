@@ -93,7 +93,7 @@ export function renderSarif(report: AnalysisReport, version: string): string {
   const rules = new Map<string, { id: string; name: string; shortDescription: { text: string } }>();
   const results: unknown[] = [];
 
-  for (const f of [...report.findings, ...(report.discarded ?? [])]) {
+  for (const f of [...report.findings, ...(report.discarded ?? []), ...(report.accepted ?? [])]) {
     const ruleId = `${f.category}/${f.rule}`;
     if (!rules.has(ruleId)) rules.set(ruleId, { id: ruleId, name: ruleId, shortDescription: { text: f.title } });
     results.push({
@@ -113,8 +113,9 @@ export function renderSarif(report: AnalysisReport, version: string): string {
           }
         : {}),
       partialFingerprints: { safemergeId: f.id },
+      ...(f.aceite && !f.aceite.vencido ? { suppressions: [{ kind: 'external', status: 'accepted', justification: `aceito pelo time até ${f.aceite.ate}: ${f.aceite.motivo}${f.aceite.quem ? ` (${f.aceite.quem})` : ''}` }] } : {}),
       ...(f.verificacao?.status === 'não se aplica' ? { suppressions: [{ kind: 'external', justification: `descartado na confirmação: ${f.verificacao.motivo}` }] } : {}),
-      properties: { id: f.id, severity: f.severity, confidence: f.confidence, source: f.source, ...(f.verificacao ? { verificacao: f.verificacao } : {}) },
+      properties: { id: f.id, severity: f.severity, confidence: f.confidence, source: f.source, ...(f.verificacao ? { verificacao: f.verificacao } : {}), ...(f.aceite ? { aceite: f.aceite } : {}) },
     });
   }
 

@@ -45,7 +45,7 @@ export function renderMarkdown(report: AnalysisReport): string {
   if (report.previous) {
     const pv = report.previous;
     line();
-    line(`**Desde a última análise** (${pv.previousAt.slice(0, 16).replace('T', ' ')}): ✅ ${pv.resolved.length} resolvido(s) · ${pv.remaining.length} continua(m) · ${pv.added.length} novo(s)`);
+    line(`**Desde a última análise** (${pv.previousAt.slice(0, 16).replace('T', ' ')}): ✅ ${pv.resolved.length} resolvido(s) · ${pv.remaining.length} continua(m) · ${pv.added.length} novo(s)${pv.accepted?.length ? ` · ${pv.accepted.length} aceito(s) pelo time` : ''}`);
     for (const x of pv.resolved.slice(0, 10)) line(`- ✅ ${x.title}${x.file ? ` (\`${x.file}\`)` : ''}`);
     for (const x of pv.added.slice(0, 10)) line(`- 🆕 ${x.title}${x.file ? ` (\`${x.file}\`)` : ''}`);
   }
@@ -181,6 +181,14 @@ export function renderMarkdown(report: AnalysisReport): string {
     line();
   }
 
+  if (report.accepted?.length) {
+    line(`### Aceitos pelo time (${report.accepted.length})`);
+    line();
+    line('_Fora do veredito até o prazo de cada aceite. Vencido o prazo, voltam a contar._');
+    line();
+    for (const f of report.accepted) line(`- \`${f.id}\` ${escHtml(f.title)}${f.file ? ` (\`${f.file}${f.line ? `:${f.line}` : ''}\`)` : ''}: ${escHtml(f.aceite?.motivo ?? '')} · até ${f.aceite?.ate ?? '?'}${f.aceite?.quem ? ` · ${escHtml(f.aceite.quem)}` : ''}`);
+    line();
+  }
   if (report.discarded?.length) {
     line(`### Descartados na confirmação (${report.discarded.length})`);
     line();

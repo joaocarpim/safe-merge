@@ -15,6 +15,7 @@ export function renderPrComment(report: AnalysisReport): string {
     out.push(`**safemerge: ${parts.join(', ')}** desde a análise anterior (${p.previousAt.slice(0, 16).replace('T', ' ')})`);
     out.push('');
     for (const x of p.resolved) out.push(`- ✅ corrigido: ${x.title}${x.file ? ` (\`${x.file}\`)` : ''}`);
+    for (const x of p.accepted ?? []) out.push(`- ◇ aceito pelo time: ${x.title}${x.file ? ` (\`${x.file}\`)` : ''}`);
     for (const x of p.added) out.push(`- 🆕 novo: ${x.title}${x.file ? ` (\`${x.file}\`)` : ''}`);
     if (p.resolved.length) out.push('', '_As conversas de revisão no PR não são resolvidas automaticamente: o safemerge só lê. Os corrigidos estão listados acima._');
     out.push('');

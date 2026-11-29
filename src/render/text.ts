@@ -78,7 +78,7 @@ export function renderText(report: AnalysisReport, opts: TextOptions): string {
   if (prev) {
     const when = prev.previousAt.slice(0, 16).replace('T', ' ');
     line(c.bold(`DESDE A ÚLTIMA ANÁLISE (${when}${prev.headChanged ? ', com commits novos na branch' : ', sem commits novos'})`));
-    line(`  ${c.green(`✓ ${prev.resolved.length} resolvido(s)`)} · ${prev.remaining.length} continua(m) · ${prev.added.length ? c.yellow(`${prev.added.length} novo(s)`) : '0 novo(s)'}${prev.verdictBefore !== prev.verdictNow ? ` · veredito: ${prev.verdictBefore} → ${prev.verdictNow}` : ''}`);
+    line(`  ${c.green(`✓ ${prev.resolved.length} resolvido(s)`)} · ${prev.remaining.length} continua(m) · ${prev.added.length ? c.yellow(`${prev.added.length} novo(s)`) : '0 novo(s)'}${prev.accepted?.length ? ` · ${prev.accepted.length} aceito(s) pelo time` : ''}${prev.verdictBefore !== prev.verdictNow ? ` · veredito: ${prev.verdictBefore} → ${prev.verdictNow}` : ''}`);
     for (const x of prev.resolved.slice(0, 10)) line(`    ${c.green('✓')} ${x.title}${x.file ? c.dim(` (${x.file})`) : ''}`);
     for (const x of prev.added.slice(0, 10)) line(`    ${c.yellow('+')} ${x.title}${x.file ? c.dim(` (${x.file})`) : ''}`);
     for (const x of prev.remaining.slice(0, 10)) line(`    ${c.dim('·')} continua: ${x.title}${x.file ? c.dim(` (${x.file})`) : ''}`);
@@ -180,8 +180,15 @@ export function renderText(report: AnalysisReport, opts: TextOptions): string {
       line(`      ${f.message}`);
       if (f.evidence) line(c.dim(`      evidência: ${f.evidence}`));
       if (f.fix) line(c.green(`      como corrigir sem perder a função: ${f.fix}`));
+      if (f.aceite?.vencido) line(c.yellow(`      aceite vencido em ${f.aceite.ate} (${f.aceite.motivo}): volta a contar`));
       if (f.verificacao) line(c.dim(`      confirmação: ${f.verificacao.status} · ${f.verificacao.motivo}`));
     }
+    line();
+  }
+  const accepted = report.accepted ?? [];
+  if (accepted.length > 0) {
+    line(c.bold(`ACEITOS PELO TIME (${accepted.length}) · fora do veredito até o prazo`));
+    for (const f of accepted) line(`  ${c.dim('◇')} [${f.id}] ${f.title}${f.file ? c.dim(` (${f.file}${f.line ? `:${f.line}` : ''})`) : ''}${c.dim(` · ${f.aceite?.motivo ?? ''} · até ${f.aceite?.ate ?? '?'}${f.aceite?.quem ? ` · ${f.aceite.quem}` : ''}`)}`);
     line();
   }
   const discarded = report.discarded ?? [];

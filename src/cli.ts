@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze, UsageError, type AnalysisReport, type Level } from './analyze.js';
@@ -27,6 +27,9 @@ Uso:
                                      (rodar safemerge numa pasta com repositórios dentro faz o mesmo)
   safemerge contracts [pasta]        rotas de API que uma branch do back muda e o front usa (heurística)
   safemerge sync [--no-fetch]        remoto × local: o que não subiu, o que o remoto tem de novo, se enviar atrapalha
+  safemerge aceitar SM-xxxxxxxx --motivo "..." --ate AAAA-MM-DD [--quem nome]
+                                     imprime o aceite para colar em .safemerge/aceitos.json (não escreve nada);
+                                     também --regra categoria/regra --caminho "src/legado/**" no lugar do id
 
 Opções de analyze:
   --head <branch>      Branch a analisar (padrão: a branch atual)
@@ -527,6 +530,36 @@ async function runSync(argv: string[]): Promise<number> {
   return 0;
 }
 
+/** "safemerge aceitar SM-xxxx --motivo ... --ate AAAA-MM-DD": imprime o bloco para colar; não escreve nada. */
+async function runAceitar(argv: string[]): Promise<number> {
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { motivo: { type: 'string' }, ate: { type: 'string' }, quem: { type: 'string' }, regra: { type: 'string' }, caminho: { type: 'string' } } });
+  const { validateRules, acceptSnippet, ACCEPT_FILE } = await import('./accept.js');
+  const id = positionals[0];
+  const [rule] = validateRules([{ id, regra: values.regra, caminho: values.caminho, motivo: values.motivo, ate: values.ate, quem: values.quem }], 'safemerge aceitar');
+  // conferir na última análise salva se o id é um segredo (não pode ser aceito)
+  let title: string | null = null;
+  if (rule!.id && !repoProblem(process.cwd())) {
+    const runs = join(repoRoot(process.cwd()), '.safemerge', 'runs');
+    const dirs = existsSync(runs) ? readdirSync(runs).sort().reverse().slice(0, 20) : [];
+    for (const d of dirs) {
+      try {
+        const r = JSON.parse(readFileSync(join(runs, d, 'report.json'), 'utf8')) as { findings?: Array<{ id: string; category: string; title: string }>; accepted?: Array<{ id: string; category: string; title: string }> };
+        const f = [...(r.findings ?? []), ...(r.accepted ?? [])].find((x) => x.id === rule!.id);
+        if (f) {
+          if (f.category === 'secret') throw new UsageError(`${f.id} (${f.title}) é um segredo e não pode ser aceito; troque o segredo e remova-o do histórico`);
+          title = f.title;
+          break;
+        }
+      } catch (err) {
+        if (err instanceof UsageError) throw err;
+      }
+    }
+  }
+  process.stderr.write(`Cole este aceite na lista de ${ACCEPT_FILE} (ou em "aceitos" de .safemerge/config.json) e faça o commit você mesmo.\nO safemerge não altera arquivos.${title ? ` Achado: ${title}.` : ''}\n\n`);
+  process.stdout.write(`${acceptSnippet(rule!)}\n`);
+  return 0;
+}
+
 type Command = (argv: string[]) => Promise<number>;
 
 const COMMANDS: Record<string, () => Promise<Command>> = {
@@ -540,6 +573,7 @@ const COMMANDS: Record<string, () => Promise<Command>> = {
   workspace: async () => runWorkspace,
   contracts: async () => runContracts,
   sync: async () => runSync,
+  aceitar: async () => runAceitar,
 };
 
 /** Opção que o Electron/VS Code exige para rodar um script como Node. Não é nossa: é ignorada. */
@@ -583,7 +617,7 @@ async function main(rawArgv: string[]): Promise<number> {
       return 2;
     }
     const msg = (err as Error).message ?? String(err);
-    if (/^(arquivo de configuração|configuração inválida|expressão regular inválida)/.test(msg)) {
+    if (/^(arquivo de configuração|configuração inválida|expressão regular inválida|aceite inválido)/.test(msg)) {
       process.stderr.write(`erro: ${msg}\n`);
       return 2;
     }
