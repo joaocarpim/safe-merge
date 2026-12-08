@@ -266,8 +266,8 @@
         </div>
         <div>
           <h3>Em todo PR, no GitHub Actions</h3>
-          <p>Comenta o relatório, marca os achados na linha do diff e falha o job conforme o nível que você escolher.</p>
-<pre class="yaml">- <span class="k">uses:</span> joaocarpim/safe-merge@v0.3.0
+          <p>Gera o comentário pronto (o safemerge não publica nada no PR), marca os achados na linha do diff e falha o job conforme o nível que você escolher. Só leitura.</p>
+<pre class="yaml">- <span class="k">uses:</span> joaocarpim/safe-merge@v0.6.0
   <span class="k">with:</span>
     <span class="k">test-command:</span> npm test
     <span class="k">fail-on:</span> block</pre>
