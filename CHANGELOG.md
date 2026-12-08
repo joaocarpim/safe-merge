@@ -35,6 +35,10 @@ nunca altera o repositório nem o remoto.
 - **Pedido para IA completo**: `--format prompt` traz também o que mudou desde a análise anterior, os aceitos pelo
   time, os descartados na confirmação e o frágil por perto.
 - **Action em PR de fork**: a branch do fork é buscada por `pull/N/head` (antes, `git fetch origin <branch>` falhava).
+- **Extensão: escolher branches e gerar solução**: remoto ou local, depois os repositórios da pasta (front, back ou
+  os dois), depois uma ou várias branches. Várias viram um documento sem título com o texto de solução de cada uma
+  (o que bloqueia primeiro; erro de análise aparece, não some). A extensão não grava mais nada: "Aplicar" virou
+  "Ver mudança e gerar pedido" (lado a lado com a proposta verificada e um pedido com os passos).
 
 ## 0.5.0
 
