@@ -208,9 +208,11 @@ cada item abre o detalhe, conflito sublinhado com CodeLens e hover, comparação
 vivo, resolução assistida verificada, ordem de merge, front e back juntos, **Resolver com Claude** (ou com
 a IA que você usa) e um som para cada reação.
 
-**Escolher branches e gerar solução:** remoto ou local, depois os repositórios da pasta (front, back ou os
-dois), depois marque uma ou várias branches. Cada uma ganha o seu texto de solução (veredito, o que bloqueia,
-arquivo e linha, o que fazer), juntos num documento sem título, para mandar tudo ou uma só para a IA. Nada é gravado.
+**Analisar branch pergunta antes de analisar:** (1) local ou remoto (no remoto, atualiza a lista com `git fetch`);
+(2) quais repositórios da pasta: front, back ou os dois; (3) lista todas as branches deles para você marcar e
+clicar em **▷ Analisar**. Só as marcadas são analisadas. Uma branch abre a análise completa no painel; várias
+viram um documento sem título com o texto de solução de cada uma (veredito, o que bloqueia, arquivo e linha, o
+que fazer), para mandar tudo ou uma só para a IA. Nada é gravado e a sua branch não muda.
 
 **Instalação:**
 
@@ -219,7 +221,7 @@ arquivo e linha, o que fazer), juntos num documento sem título, para mandar tud
    code --install-extension JooVitorAparecidoCarpimdeSouza.safemerge
    ```
    Também está no [Marketplace](https://marketplace.visualstudio.com/items?itemName=JooVitorAparecidoCarpimdeSouza.safemerge).
-2. Abra a pasta de um repositório git, clique no **escudo** na barra lateral e em **Analisar branch**.
+2. Abra a pasta do projeto (um repositório, ou a pasta com o front e o back), clique no **escudo** na barra lateral e em **Analisar branch**: escolha local ou remoto, front ou back, marque as branches e clique em **▷ Analisar**.
 
 Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Releases](https://github.com/joaocarpim/safe-merge/releases) e use **Extensões** → `⋯` → **Instalar do VSIX…**.
 
@@ -236,7 +238,7 @@ Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Release
 | ![Ordem de merge](docs/imagens/vscode-ordem-de-merge.png) | ![Motivos](docs/imagens/vscode-motivos.png) |
 | **Remoto × local:** o que não subiu e o que chegou, com o comando para copiar | **Segurança do projeto:** recomendações por urgência, com como fazer sem quebrar |
 | ![Remoto × local](docs/imagens/vscode-remoto-x-local.png) | ![Segurança do projeto](docs/imagens/vscode-seguranca-do-projeto.png) |
-| **Desde a última análise:** o que foi resolvido, o que continua e o que é novo | **Escolher branches:** remoto ou local, front ou back, uma ou várias |
+| **Desde a última análise:** o que foi resolvido, o que continua e o que é novo | **Analisar branch:** local, só o front, duas branches marcadas e ▷ Analisar |
 | ![Desde a última análise](docs/imagens/vscode-desde-a-ultima-analise.png) | ![Escolher branches](docs/imagens/vscode-escolher-branches.png) |
 | **Texto de solução por branch:** o que bloqueia primeiro, um texto para cada | |
 | ![Solução por branch](docs/imagens/vscode-solucao-por-branch.png) | |
@@ -246,8 +248,8 @@ Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Release
 
 | Comando | O que faz |
 | --- | --- |
-| `safemerge: Analisar branch` | analisa a branch aberta |
-| `safemerge: Escolher branches (remoto ou local, front ou back) e gerar solução…` | uma branch: análise completa sem trocar a sua; várias: um texto de solução para cada (nada é gravado) |
+| `safemerge: Analisar branch (local ou remoto, front ou back)…` | pergunta local ou remoto e front ou back, lista as branches e analisa só as que você marcar; várias ganham um texto de solução cada (nada é gravado) |
+| `safemerge: Analisar a branch atual (sem perguntar)` | analisa direto a branch aberta |
 | `safemerge: Abrir relatório` | mostra o relatório completo |
 | `safemerge: Resolver com Claude (ou a IA que você usa)` | com o Claude Code instalado, abre uma conversa nova nele com o relatório já escrito na caixa (você confere e aperta Enter); com outra IA, manda para a escolhida; sempre copia também |
 | `safemerge: Analisar todos os repositórios da pasta` | front e back ao mesmo tempo |
