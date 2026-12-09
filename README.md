@@ -223,7 +223,7 @@ que fazer), para mandar tudo ou uma só para a IA. Nada é gravado e a sua branc
    Também está no [Marketplace](https://marketplace.visualstudio.com/items?itemName=JooVitorAparecidoCarpimdeSouza.safemerge).
 2. Abra a pasta do projeto (um repositório, ou a pasta com o front e o back), clique no **escudo** na barra lateral e em **Analisar branch**: escolha local ou remoto, front ou back, marque as branches e clique em **▷ Analisar**.
 
-Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Releases](https://github.com/joaocarpim/safe-merge/releases) e use **Extensões** → `⋯` → **Instalar do VSIX…**.
+Sem acesso ao Marketplace? Baixe o `.vsix` mais recente na página de [Releases](https://github.com/joaocarpim/safe-merge/releases) e use **Extensões** → `⋯` → **Instalar do VSIX…**.
 
 | **Visão geral:** veredito, fases, destinos, arquivos, PRs e branches | **Plano para mergear:** checklist com o botão de cada passo |
 | --- | --- |
