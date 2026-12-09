@@ -168,6 +168,7 @@ safemerge --save                       # guarda tudo em .safemerge/runs/<data>/ 
 safemerge --fail-on warn               # sai com erro também nos avisos (para CI)
 safemerge --no-fetch --no-prs          # sem rede
 safemerge --body-file descricao.md     # confere a descrição do PR antes de abrir (deploy, seções do time)
+safemerge --compare-with anterior.md --format pr-comment  # corrigidos, novos e continuam desde a análise anterior (não publica)
 safemerge                              # numa pasta com front e back dentro: analisa os dois ao mesmo tempo
 safemerge --all-branches --test-cmd auto   # todas as branches de cada repositório, com o teste detectado em cada um
 safemerge --version                    # versão; safemerge <comando> --help mostra as opções
@@ -192,6 +193,8 @@ Códigos de saída: `0` pode mergear · `1` o veredito atingiu `--fail-on` (padr
 | `safemerge verify-text --report r.json texto.md` | confere ids, commits, PRs, `arquivo:linha` e números escritos por uma IA |
 | `safemerge verify-resolution --target dev --file a.js=proposta.js --test-cmd "npm test"` | testa uma proposta de resolução numa cópia temporária; nunca aplica |
 | `safemerge install-hook` | instala o hook pre-push |
+| `safemerge aceitar SM-xxxxxxxx --motivo "..." --ate AAAA-MM-DD` | imprime o aceite para colar em `.safemerge/aceitos.json` (não escreve nada) |
+| `safemerge comando-pr` | (Action) decide se `/safemerge` num comentário do PR dispara a análise |
 
 Todas as opções, com exemplos: [`docs/COMANDOS.md`](docs/COMANDOS.md).
 
@@ -204,6 +207,10 @@ geral, Plano, Motivos, Conflitos, Branches, Semântico, Segurança, Testes, Cobe
 cada item abre o detalhe, conflito sublinhado com CodeLens e hover, comparação dos dois lados, análise ao
 vivo, resolução assistida verificada, ordem de merge, front e back juntos, **Resolver com Claude** (ou com
 a IA que você usa) e um som para cada reação.
+
+**Escolher branches e gerar solução:** remoto ou local, depois os repositórios da pasta (front, back ou os
+dois), depois marque uma ou várias branches. Cada uma ganha o seu texto de solução (veredito, o que bloqueia,
+arquivo e linha, o que fazer), juntos num documento sem título, para mandar tudo ou uma só para a IA. Nada é gravado.
 
 **Instalação:**
 
@@ -229,8 +236,10 @@ Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Release
 | ![Ordem de merge](docs/imagens/vscode-ordem-de-merge.png) | ![Motivos](docs/imagens/vscode-motivos.png) |
 | **Remoto × local:** o que não subiu e o que chegou, com o comando para copiar | **Segurança do projeto:** recomendações por urgência, com como fazer sem quebrar |
 | ![Remoto × local](docs/imagens/vscode-remoto-x-local.png) | ![Segurança do projeto](docs/imagens/vscode-seguranca-do-projeto.png) |
-| **Desde a última análise:** o que foi resolvido, o que continua e o que é novo | |
-| ![Desde a última análise](docs/imagens/vscode-desde-a-ultima-analise.png) | |
+| **Desde a última análise:** o que foi resolvido, o que continua e o que é novo | **Escolher branches:** remoto ou local, front ou back, uma ou várias |
+| ![Desde a última análise](docs/imagens/vscode-desde-a-ultima-analise.png) | ![Escolher branches](docs/imagens/vscode-escolher-branches.png) |
+| **Texto de solução por branch:** o que bloqueia primeiro, um texto para cada | |
+| ![Solução por branch](docs/imagens/vscode-solucao-por-branch.png) | |
 
 <details>
 <summary>Comandos e configurações da extensão</summary>
@@ -238,6 +247,7 @@ Sem acesso ao Marketplace? Baixe o `safemerge-0.6.0.vsix` na página de [Release
 | Comando | O que faz |
 | --- | --- |
 | `safemerge: Analisar branch` | analisa a branch aberta |
+| `safemerge: Escolher branches (remoto ou local, front ou back) e gerar solução…` | uma branch: análise completa sem trocar a sua; várias: um texto de solução para cada (nada é gravado) |
 | `safemerge: Abrir relatório` | mostra o relatório completo |
 | `safemerge: Resolver com Claude (ou a IA que você usa)` | com o Claude Code instalado, abre uma conversa nova nele com o relatório já escrito na caixa (você confere e aperta Enter); com outra IA, manda para a escolhida; sempre copia também |
 | `safemerge: Analisar todos os repositórios da pasta` | front e back ao mesmo tempo |
